@@ -1,3 +1,9 @@
+## 1.4.0 - Lock in & trading halls
+- **Lock in found books** (Settings, or `/vr lockin`): when a wanted book shows up, the mod buys it right away. A villager you've traded with keeps its trades forever, so nothing can re-roll it by accident. It needs the book's emeralds and one book in your inventory; if you don't have them, it tells you and leaves the lectern in place as before.
+- **Never throws away a good villager**: when a calibrated lectern is already placed (from an earlier run, or a villager you skipped), the mod opens the trades first. If it already offers a wanted book, it's kept - no breaking.
+- **Already-traded villagers are spotted straight away**: instead of rerolling a locked villager until the trades "stop changing", the mod sees it has been traded with, says so, and moves on to the next villager (or stops if it's the only one).
+- **Trading halls**: the on-screen panel and the final summary show which villagers were locked in, kept or skipped.
+
 ## 1.3.0 - Profiles
 - **Profiles page** (the **Profiles** button in the menu): save your enchant choices under a name ("Armor", "Tools", "Trading hall #2"...) and switch between them with one click. **Load**, **Save** (overwrite) and **Delete** (click twice) on every profile; the active one is marked, with "(changed)" when you've edited it since.
 - **Presets**: ready-made lists you can start from - Mending & Unbreaking, Tools, Weapons, Armor, Bow & Crossbow, Trident & Mace, Fishing. Curses are always set to Avoid.

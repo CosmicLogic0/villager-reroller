@@ -37,7 +37,7 @@ public final class VillagerReader {
     }
 
     /** @param signature a fingerprint of all trades, to notice when they stop changing */
-    public record Scan(List<BookOffer> books, String signature) {
+    public record Scan(List<BookOffer> books, String signature, boolean traded) {
     }
 
     public static Scan scan(Minecraft mc) {
@@ -52,7 +52,13 @@ public final class VillagerReader {
 
         List<BookOffer> books = new ArrayList<>();
         List<String> sig = new ArrayList<>();
-        for (MerchantOffer offer : offers) {
+        // a villager that has been traded with (it has XP) keeps its trades forever: no rerolling it
+        boolean traded = screen.getMenu().getTraderXp() > 0;
+        for (int ti = 0; ti < offers.size(); ti++) {
+            MerchantOffer offer = offers.get(ti);
+            if (offer.getUses() > 0) {
+                traded = true;
+            }
             ItemStack result = offer.getResult();
             ItemStack costA = offer.getCostA();
             sig.add(result.getItem() + "x" + result.getCount() + "<-" + costA.getItem() + "x" + costA.getCount());
@@ -78,7 +84,7 @@ public final class VillagerReader {
                 int max = holder.value().getMaxLevel();
                 boolean dbl = holder.value().isTreasureOnly();
                 //#endif
-                books.add(new BookOffer(id, name, level, max, dbl, costA.getCount()));
+                books.add(new BookOffer(id, name, level, max, dbl, costA.getCount(), ti));
                 sig.add(id + ":" + level);
             }
             //#else
@@ -92,12 +98,12 @@ public final class VillagerReader {
                 String id = String.valueOf(Registry.ENCHANTMENT.getKey(ench));
                 //#endif
                 books.add(new BookOffer(id, ench.getFullname(level).getString(), level, ench.getMaxLevel(),
-                        ench.isTreasureOnly(), costA.getCount()));
+                        ench.isTreasureOnly(), costA.getCount(), ti));
                 sig.add(id + ":" + level);
             }
             //#endif
         }
         Collections.sort(sig);
-        return new Scan(books, String.join("|", sig));
+        return new Scan(books, String.join("|", sig), traded);
     }
 }

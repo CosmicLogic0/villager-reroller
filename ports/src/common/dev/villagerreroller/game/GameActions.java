@@ -3,6 +3,10 @@ package dev.villagerreroller.game;
 import dev.villagerreroller.logic.WalkMath;
 import dev.villagerreroller.port.V;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -102,6 +106,40 @@ public final class GameActions {
     /** Any inventory slot's stack (0-8 hotbar, 9-35 backpack). */
     public static ItemStack hotbarItem(LocalPlayer p, int slot) {
         return V.hotbar(p, slot);
+    }
+
+    /** How many of {@code item} are anywhere in the inventory (hotbar and backpack). */
+    public static int countInventory(LocalPlayer p, Item item) {
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = hotbarItem(p, i);
+            if (!st.isEmpty() && st.getItem() == item) {
+                n += st.getCount();
+            }
+        }
+        return n;
+    }
+
+    /** Picks trade {@code index} in the open villager screen, like clicking it: the game moves the payment in. */
+    public static boolean selectTrade(Minecraft mc, int index) {
+        if (!(V.screen(mc) instanceof MerchantScreen) || mc.getConnection() == null) {
+            return false;
+        }
+        MerchantMenu menu = ((MerchantScreen) V.screen(mc)).getMenu();
+        menu.setSelectionHint(index);
+        menu.tryMoveItems(index);
+        mc.getConnection().send(new ServerboundSelectTradePacket(index));
+        return true;
+    }
+
+    /** Shift-clicks the villager screen's result slot: buys the selected trade once. */
+    public static boolean takeTradeResult(Minecraft mc) {
+        if (!(V.screen(mc) instanceof MerchantScreen) || mc.gameMode == null || mc.player == null) {
+            return false;
+        }
+        MerchantMenu menu = ((MerchantScreen) V.screen(mc)).getMenu();
+        mc.gameMode.handleInventoryMouseClick(menu.containerId, 2, 0, ClickType.QUICK_MOVE, mc.player);
+        return true;
     }
 
     public static boolean inBlockReach(LocalPlayer p, Vec3 target) {
