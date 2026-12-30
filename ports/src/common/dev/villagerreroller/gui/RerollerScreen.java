@@ -36,7 +36,7 @@ import java.util.Map;
  *
  *   [book] Villager Reroller                         [Start] [x]
  *          * Calibrated. Ready.
- *   [Calibrate] [Bed] [Night] [Sounds] [Server] [Accept any]
+ *   [Calibrate] [Bed] [Profiles] [Settings] [Server] [Accept any]
  *   [search......] [Show: All] [Want all] [Avoid all] [Clear]
  *   v [sword] Swords & Axes                    2 wanted   7
  *       [icon] Sharpness     [Want] [Max V]  - 150% [emerald] 25 +
@@ -113,12 +113,18 @@ public final class RerollerScreen extends VrScreen {
     private final Map<String, ItemStack> icons = new HashMap<>();
     private List<EnchantCatalog.Entry> catalog = Collections.emptyList();
     private EditBox searchBox;
+    private EditBox nameBox;
     private String search = "";
     private Filter filter = Filter.ALL;
     private int scroll;
 
     // panel geometry, set by layout()
     private int px, py, pw, ph, ix, iw, toolbarY, filterY, listTop, listBottom;
+
+    /** CI only: show the Profiles page. */
+    public static void profilesForTest(boolean open) {
+        profilesOpen = open;
+    }
 
     /** CI only: show the Settings page. */
     public static void settingsForTest(boolean open) {
@@ -179,6 +185,17 @@ public final class RerollerScreen extends VrScreen {
             }
         });
         addBox(searchBox);
+        //#if MC >= 1.16
+        nameBox = new EditBox(this.font, ix + 52, filterY, Math.max(60, iw - 52 - 6 - 70 - 6 - 80 - 6), 18, V.text("Profile name"));
+        //#else
+        nameBox = new EditBox(this.font, ix + 52, filterY, Math.max(60, iw - 52 - 6 - 70 - 6 - 80 - 6), 18, "Profile name");
+        //#endif
+        nameBox.setMaxLength(24);
+        //#if MC >= 1.19.3
+        nameBox.setHint(V.text("Profile name...", ChatFormatting.DARK_GRAY));
+        //#endif
+        nameBox.visible = false;
+        addBox(nameBox);
     }
 
     // ------------------------------------------------------------------ drawing
@@ -206,8 +223,12 @@ public final class RerollerScreen extends VrScreen {
         drawHeader(g, mouseX, mouseY);
         drawToolbar(g, mouseX, mouseY, cfg);
         List<EnchantCatalog.Entry> shown = shownEntries(cfg);
-        searchBox.visible = !settingsOpen;
-        if (settingsOpen) {
+        searchBox.visible = !settingsOpen && !profilesOpen;
+        nameBox.visible = profilesOpen && !settingsOpen;
+        if (profilesOpen && !settingsOpen) {
+            drawProfilesTop(g, mouseX, mouseY, cfg);
+            drawProfiles(g, mouseX, mouseY, cfg);
+        } else if (settingsOpen) {
             drawSettingsTop(g, mouseX, mouseY);
             drawSettings(g, mouseX, mouseY, cfg);
         } else {
@@ -291,13 +312,17 @@ public final class RerollerScreen extends VrScreen {
                 : tip("Set bed", "Calibrate first."));
         x += bw + 6;
 
-        toggle(g, mx, my, x, y, bw, "Night", cfg.handleNight, true, b -> cfg.handleNight = !cfg.handleNight,
-                tip("Night handling: " + (cfg.handleNight ? "ON" : "OFF"), "Villagers sleep instead of taking jobs at night.",
-                        "When on: sleep in your bed (or wait for morning),", "then walk back to your spot and carry on."));
+        toggle(g, mx, my, x, y, bw, "Profiles", profilesOpen, true, b -> {
+            profilesOpen = !profilesOpen;
+            settingsOpen = false;
+            scroll = 0;
+        }, tip("Profiles", "Save and load enchant lists, use a preset", "(Tools, Armor, Weapons...) or share a code."
+                + (cfg.activeProfile.isEmpty() ? "" : " Now: " + cfg.activeProfile)));
         x += bw + 6;
 
         toggle(g, mx, my, x, y, bw, "Settings", settingsOpen, true, b -> {
             settingsOpen = !settingsOpen;
+            profilesOpen = false;
             scroll = 0;
         }, tip("Settings", "Tool guard, emerald cap, alt-tab, night,", "sounds, panel and timing options."));
         x += bw + 6;
@@ -675,6 +700,180 @@ public final class RerollerScreen extends VrScreen {
         return out;
     }
 
+    // ------------------------------------------------------------------ profiles page
+
+    /** Profiles page open instead of the enchant list (the Profiles button in the toolbar). */
+    private static boolean profilesOpen;
+    /** Name of the profile whose Delete was clicked once (click again to delete). */
+    private String confirmDelete = "";
+    /** A short message at the bottom of the page (saved, loaded, copied...). */
+    private String notice = "";
+    private int noticeColor = MUTED;
+    private long noticeUntil;
+
+    private void notice(String text, int color) {
+        notice = text;
+        noticeColor = color;
+        noticeUntil = System.currentTimeMillis() + 6000;
+    }
+
+    private void sectionLine(G g, int y, int right, String title) {
+        g.fill(ix, y + 2, right, y + ROW_H - 2, GROUP_BG);
+        g.text(this.font, title, ix + 6, y + 6, GOLD, false);
+    }
+
+    private void drawProfiles(G g, int mx, int my, RerollerConfig cfg) {
+        int right = ix + iw - 8;
+        List<Runnable> rows = new ArrayList<>();
+        final int[] yy = new int[1];
+        rows.add(() -> sectionLine(g, yy[0], right, "Your profiles" + (cfg.profiles.isEmpty() ? " - none yet: type a name above and press Save" : "")));
+        for (dev.villagerreroller.logic.Profile prof : new ArrayList<>(cfg.profiles)) {
+            rows.add(() -> {
+                int y = yy[0];
+                boolean active = prof.name.equalsIgnoreCase(cfg.activeProfile);
+                boolean changed = active && !prof.sameAs(cfg);
+                String label = (active ? "> " : "") + prof.name + (changed ? " (changed)" : "");
+                String info = prof.count(EnchantRule.Mode.WANT) + " want · " + prof.count(EnchantRule.Mode.AVOID) + " avoid"
+                        + (prof.acceptAnyNotAvoided ? " · accept any" : "");
+                boolean hover = mx >= ix && mx < right && my >= y && my < y + ROW_H - 1;
+                if (hover) {
+                    g.fill(ix, y, right, y + ROW_H - 1, ROW_HOVER);
+                }
+                g.text(this.font, fit(label, 150), ix + 6, y + 6, active ? GREEN : TEXT, false);
+                g.text(this.font, fit(info, right - 196 - (ix + 162)), ix + 162, y + 6, MUTED, false);
+                button(g, mx, my, right - 190, y + 1, 58, 18, "Load", Style.PRIMARY, true, b -> {
+                    prof.applyTo(cfg);
+                    cfg.activeProfile = prof.name;
+                    confirmDelete = "";
+                    notice("Loaded \"" + prof.name + "\".", GREEN);
+                }, tip("Load \"" + prof.name + "\"", "Replaces your current enchant choices with", "this profile's (" + info + ")."));
+                button(g, mx, my, right - 128, y + 1, 58, 18, "Save", Style.NORMAL, true, b -> {
+                    cfg.saveProfile(prof.name);
+                    confirmDelete = "";
+                    notice("Saved your current choices into \"" + prof.name + "\".", GREEN);
+                }, tip("Save into \"" + prof.name + "\"", "Overwrites this profile with your current", "enchant choices."));
+                boolean sure = confirmDelete.equalsIgnoreCase(prof.name);
+                button(g, mx, my, right - 66, y + 1, 62, 18, sure ? "Sure?" : "Delete", Style.DANGER, true, b -> {
+                    if (sure) {
+                        cfg.profiles.remove(prof);
+                        if (cfg.activeProfile.equalsIgnoreCase(prof.name)) {
+                            cfg.activeProfile = "";
+                        }
+                        confirmDelete = "";
+                        notice("Deleted \"" + prof.name + "\".", MUTED);
+                    } else {
+                        confirmDelete = prof.name;
+                    }
+                }, tip(sure ? "Click again to delete" : "Delete \"" + prof.name + "\"", "Your current enchant choices are not changed."));
+            });
+        }
+        rows.add(() -> sectionLine(g, yy[0], right, "Presets - replace your choices with a ready-made list"));
+        for (dev.villagerreroller.logic.Presets.Preset pre : dev.villagerreroller.logic.Presets.ALL) {
+            rows.add(() -> {
+                int y = yy[0];
+                boolean hover = mx >= ix && mx < right && my >= y && my < y + ROW_H - 1;
+                if (hover) {
+                    g.fill(ix, y, right, y + ROW_H - 1, ROW_HOVER);
+                }
+                g.item(icon(pre.icon), ix + 4, y + 1);
+                g.text(this.font, pre.name, ix + 24, y + 6, TEXT, false);
+                StringBuilder names = new StringBuilder();
+                for (String id : pre.want) {
+                    String n = id.substring(id.indexOf(':') + 1).replace('_', ' ');
+                    names.append(names.length() == 0 ? "" : ", ").append(n);
+                }
+                g.text(this.font, fit(names.toString(), right - 70 - (ix + 130)), ix + 130, y + 6, MUTED, false);
+                button(g, mx, my, right - 62, y + 1, 58, 18, "Use", Style.WANT, true, b -> {
+                    pre.applyTo(cfg);
+                    cfg.activeProfile = "";
+                    notice("Using the \"" + pre.name + "\" preset (curses stay on Avoid). Save it as a profile to keep it.", GREEN);
+                }, tip("Use \"" + pre.name + "\"", "Wants: " + names, "Everything else goes to Ignore, curses to Avoid.", "Max level only; change levels and prices in the list."));
+            });
+        }
+        rows.add(() -> sectionLine(g, yy[0], right, "Share - send your list to a friend, or use theirs"));
+        rows.add(() -> {
+            int y = yy[0];
+            g.text(this.font, "Share code", ix + 6, y + 6, TEXT, false);
+            button(g, mx, my, right - 190, y + 1, 92, 18, "Copy my code", Style.NORMAL, true, b -> {
+                String code = dev.villagerreroller.logic.ShareCode.encode(cfg.rules, cfg.acceptAnyNotAvoided);
+                setClipboard(code);
+                notice("Copied your share code (" + code.length() + " letters). Paste it in chat or Discord.", GREEN);
+            }, tip("Copy my code", "Puts a short text with your enchant choices on", "the clipboard, starting with VR1|."));
+            button(g, mx, my, right - 94, y + 1, 90, 18, "Paste a code", Style.NORMAL, true, b -> {
+                dev.villagerreroller.logic.ShareCode.Result r = dev.villagerreroller.logic.ShareCode.decode(clipboard());
+                if (!r.ok()) {
+                    notice(r.error, RED);
+                    return;
+                }
+                for (EnchantRule old : cfg.rules.values()) {
+                    if (old != null) {
+                        old.mode = EnchantRule.Mode.IGNORE;
+                    }
+                }
+                for (java.util.Map.Entry<String, EnchantRule> e : r.rules.entrySet()) {
+                    EnchantRule t = cfg.rule(e.getKey());
+                    t.mode = e.getValue().mode;
+                    t.minLevel = e.getValue().minLevel;
+                    t.maxPercent = e.getValue().maxPercent;
+                }
+                cfg.acceptAnyNotAvoided = r.acceptAny;
+                cfg.activeProfile = "";
+                notice("Loaded a code with " + r.rules.size() + " enchants" + (r.skipped.isEmpty() ? "" : " (" + r.skipped.size() + " parts skipped)")
+                        + ". Save it as a profile to keep it.", GREEN);
+            }, tip("Paste a code", "Copy a VR1| code someone shared, then click", "this: it replaces your current enchant choices."));
+        });
+
+        int visible = Math.max(1, (listBottom - listTop) / ROW_H);
+        int maxScroll = Math.max(0, rows.size() - visible);
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+        for (int i = scroll; i < Math.min(rows.size(), scroll + visible); i++) {
+            yy[0] = listTop + (i - scroll) * ROW_H;
+            rows.get(i).run();
+        }
+        int tx = ix + iw - 4;
+        g.fill(tx, listTop, tx + 4, listTop + visible * ROW_H, TRACK);
+        if (maxScroll > 0) {
+            int trackH = visible * ROW_H;
+            int thumbH = Math.max(14, trackH * visible / rows.size());
+            int thumbY = listTop + (trackH - thumbH) * scroll / maxScroll;
+            g.fill(tx, thumbY, tx + 4, thumbY + thumbH, THUMB);
+        }
+        if (System.currentTimeMillis() < noticeUntil) {
+            g.text(this.font, fit(notice, iw), ix, listBottom + 6, noticeColor, false);
+        } else {
+            String act = cfg.activeProfile.isEmpty() ? "No profile loaded" : "Profile: " + cfg.activeProfile;
+            g.text(this.font, act + "  ·  right now: " + countMode(cfg, EnchantRule.Mode.WANT) + " want, "
+                    + countMode(cfg, EnchantRule.Mode.AVOID) + " avoid", ix, listBottom + 6, MUTED, false);
+        }
+    }
+
+    private static int countMode(RerollerConfig cfg, EnchantRule.Mode m) {
+        int n = 0;
+        for (EnchantRule r : cfg.rules.values()) {
+            if (r != null && r.mode == m) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private void drawProfilesTop(G g, int mx, int my, RerollerConfig cfg) {
+        g.text(this.font, "Profiles", ix, filterY + 5, GOLD, true);
+        int saveX = ix + 52 + nameBox.getWidth() + 6;
+        String typed = nameBox.getValue().trim();
+        button(g, mx, my, saveX, filterY, 70, 18, "Save as", Style.PRIMARY, !typed.isEmpty(), b -> {
+            String n = nameBox.getValue().trim();
+            boolean existed = cfg.profile(n) != null;
+            cfg.saveProfile(n);
+            nameBox.setValue("");
+            notice((existed ? "Updated \"" : "Saved \"") + n + "\" with your current choices.", GREEN);
+        }, tip("Save as a profile", "Saves your current enchant choices under the", "name you typed (replacing one with that name)."));
+        button(g, mx, my, ix + iw - 80, filterY, 80, 18, "Back to list", Style.NORMAL, true, b -> {
+            profilesOpen = false;
+            scroll = 0;
+        }, tip("Back", "Back to the enchant list."));
+    }
+
     // ------------------------------------------------------------------ settings page
 
     /** Settings page open instead of the enchant list (the Settings button in the toolbar). */
@@ -768,6 +967,18 @@ public final class RerollerScreen extends VrScreen {
             int thumbY = listTop + (trackH - thumbH) * scroll / maxScroll;
             g.fill(tx, thumbY, tx + 4, thumbY + thumbH, THUMB);
         }
+    }
+
+    private static String clipboard() {
+        try {
+            return Minecraft.getInstance().keyboardHandler.getClipboard();
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    private static void setClipboard(String s) {
+        Minecraft.getInstance().keyboardHandler.setClipboard(s);
     }
 
     private void drawSettingsTop(G g, int mx, int my) {

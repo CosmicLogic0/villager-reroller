@@ -122,6 +122,23 @@ public final class VillagerRerollerClient implements ClientModInitializer {
                                     CALIBRATION.beginAnother(Minecraft.getInstance());
                                     return 1;
                                 }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("profile")
+                                .then(com.mojang.brigadier.builder.RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("name",
+                                                com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            Minecraft mc = Minecraft.getInstance();
+                                            String n = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "name");
+                                            dev.villagerreroller.logic.Profile prof = config.profile(n);
+                                            if (prof == null) {
+                                                Msg.warn(mc, "No profile called \"" + n + "\". Save one on the Profiles page of the menu (V).");
+                                                return 0;
+                                            }
+                                            prof.applyTo(config);
+                                            config.activeProfile = prof.name;
+                                            ConfigIO.save(config);
+                                            Msg.ok(mc, "Loaded profile \"" + prof.name + "\".");
+                                            return 1;
+                                        })))
                         .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("toolguard")
                                 .executes(ctx -> {
                                     config.protectTools = !config.protectTools;
@@ -199,9 +216,17 @@ public final class VillagerRerollerClient implements ClientModInitializer {
                 LOGGER.info("VRTEST menu shot");
             } else if (selftestTicks == 120) {
                 RerollerScreen.settingsForTest(true);   // draw the Settings page for a while
-            } else if (selftestTicks == 180) {
+            } else if (selftestTicks == 150) {
                 RerollerScreen.settingsForTest(false);
                 LOGGER.info("VRTEST settings page drawn");
+                config.saveProfile("CI test");
+                RerollerScreen.profilesForTest(true);   // draw the Profiles page for a while
+            } else if (selftestTicks == 180) {
+                RerollerScreen.profilesForTest(false);
+                String code = dev.villagerreroller.logic.ShareCode.encode(config.rules, config.acceptAnyNotAvoided);
+                LOGGER.info("VRTEST profiles page drawn, code ok={}", dev.villagerreroller.logic.ShareCode.decode(code).ok());
+                config.profiles.clear();
+                config.activeProfile = "";
             } else if (selftestTicks == 400) {
                 boolean open = mc.gui.screen() instanceof RerollerScreen;
                 int enchants = dev.villagerreroller.game.EnchantCatalog.tradeable(mc).size();
