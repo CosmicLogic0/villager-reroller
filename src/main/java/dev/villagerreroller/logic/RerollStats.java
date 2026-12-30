@@ -41,6 +41,9 @@ public final class RerollStats {
     private String stopReason = "";
     private final Deque<Line> recent = new ArrayDeque<>();
     private final List<String> found = new ArrayList<>();
+    /** Chance per reroll of an accepted book (0 = not known), and rerolls since the last find. */
+    private double odds;
+    private int sinceFind;
 
     public synchronized void start(int stationCount) {
         running = true;
@@ -52,6 +55,12 @@ public final class RerollStats {
         stopReason = "";
         recent.clear();
         found.clear();
+        sinceFind = 0;
+    }
+
+    /** The chance per reroll for this run's settings (Odds), shown on the panel. */
+    public synchronized void odds(double perReroll) {
+        odds = perReroll;
     }
 
     public synchronized void station(int index) {
@@ -60,11 +69,13 @@ public final class RerollStats {
 
     /** One look at the trades. book = null when the villager offered no enchanted book this time. */
     public synchronized void reroll(String book) {
+        sinceFind++;
         rerolls++;
         add(book == null ? new Line("#" + rerolls + "  no book", DARK) : new Line("#" + rerolls + "  " + book, GRAY));
     }
 
     public synchronized void found(String book) {
+        sinceFind = 0;
         found.add(stations > 1 ? "Villager " + (station + 1) + ": " + book : book);
         add(new Line("#" + rerolls + "  " + book, GREEN));
     }
@@ -154,6 +165,14 @@ public final class RerollStats {
         out.add(new Line(running ? "Rerolling" : stopReason.isEmpty() ? "Done" : "Stopped", running ? GOLD : stopReason.isEmpty() ? GREEN : RED));
         out.add(new Line(rerolls + (rerolls == 1 ? " reroll" : " rerolls") + "  ·  " + time(elapsed)
                 + (stations > 1 ? "  ·  villager " + Math.min(station + 1, stations) + "/" + stations : ""), WHITE));
+        if (running && odds > 0) {
+            String eta = rerolls >= 3 && elapsed > 0 ? "  ·  avg find ~" + time((long) (elapsed / (double) rerolls / odds)) : "";
+            out.add(new Line("Odds " + Odds.oneIn(odds) + " per reroll" + eta, GRAY));
+            long ninety = Odds.within(odds, 0.9);
+            if (ninety > 0 && sinceFind > ninety) {
+                out.add(new Line("Unlucky streak: 9 in 10 find one by " + ninety, DARK));
+            }
+        }
         if (!stopReason.isEmpty()) {
             out.add(new Line(stopReason, RED));
         }

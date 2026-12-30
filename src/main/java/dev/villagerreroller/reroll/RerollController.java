@@ -164,10 +164,16 @@ public final class RerollController {
             Msg.warn(mc, "Nothing selected. Mark at least one enchant as WANT in the menu, or turn on \"accept any\".");
             return false;
         }
+        dev.villagerreroller.logic.Odds.Result odds = dev.villagerreroller.game.OddsCache.fresh(mc, cfg);
+        if (odds.poolSize > 0 && odds.impossible()) {
+            Msg.warn(mc, "None of the books you picked can ever show up within your limits (a price limit under 100%, a level"
+                    + " no librarian sells, or \"Never pay more than\" set too low). Loosen a limit in the menu (V) - its footer shows the odds.");
+            return false;
+        }
         cal.select(0);
         Entity villager = villager(mc);
         if (villager == null) {
-            Msg.warn(mc, "I can't find the calibrated villager (too far away or unloaded). Recalibrate.");
+            Msg.warn(mc, "I can't find the calibrated villager (too far away or unloaded). /vr check shows what's wrong, or recalibrate.");
             return false;
         }
         cal.skipBed(mc); // starting means "no bed" if the bed step was still open
@@ -184,6 +190,7 @@ public final class RerollController {
         breakSlot = cal.breakSlot;
         paused = false;
         stats.start(cal.stationCount());
+        stats.odds(odds.perReroll);
 
         running = true;
         cooldown = 0;
@@ -200,6 +207,10 @@ public final class RerollController {
         startedAtMs = System.currentTimeMillis();
         Msg.ok(mc, "Rerolling started" + (cal.stationCount() > 1 ? " (" + cal.stationCount() + " villagers, in order)" : "")
                 + ". Press the toggle key (B) or use /vr stop to stop.");
+        if (odds.poolSize > 0) {
+            Msg.info(mc, "Odds: " + odds.oneIn() + " per reroll - about " + odds.expected() + " rerolls on average, 9 times in 10 within "
+                    + odds.within(0.9) + ".");
+        }
         Sounds.started(mc);
         return true;
     }
@@ -546,6 +557,19 @@ public final class RerollController {
             } else {
                 stop(mc, "this villager has already been traded with, so its trades are locked for good. Use a villager that has never"
                         + " traded (or a new one).", false);
+            }
+            return;
+        }
+        if (!scan.librarian()) {
+            // another job (it took some other job block): a lectern will never change it, so don't wait for the timeout
+            if (station + 1 < cal.stationCount()) {
+                Msg.warn(mc, "Villager " + (station + 1) + " has a different job (its trades aren't a librarian's). Skipping to villager "
+                        + (station + 2) + ".");
+                stats.found("Villager " + (station + 1) + " has another job");
+                advanceStation(mc, cfg);
+            } else {
+                stop(mc, "this villager has a different job, not librarian (it probably took another job block nearby, like a composter"
+                        + " or barrel). Break that block and wait for it to lose the job, or use another villager.", false);
             }
             return;
         }

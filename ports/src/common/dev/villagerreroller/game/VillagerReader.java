@@ -36,8 +36,11 @@ public final class VillagerReader {
     private VillagerReader() {
     }
 
-    /** @param signature a fingerprint of all trades, to notice when they stop changing */
-    public record Scan(List<BookOffer> books, String signature, boolean traded) {
+    /**
+     * @param signature a fingerprint of all trades, to notice when they stop changing
+     * @param librarian the trades are a librarian's (paper, books or bookshelves): false = another job
+     */
+    public record Scan(List<BookOffer> books, String signature, boolean traded, boolean librarian) {
     }
 
     public static Scan scan(Minecraft mc) {
@@ -54,8 +57,12 @@ public final class VillagerReader {
         List<String> sig = new ArrayList<>();
         // a villager that has been traded with (it has XP) keeps its trades forever: no rerolling it
         boolean traded = screen.getMenu().getTraderXp() > 0;
+        boolean librarian = false;
         for (int ti = 0; ti < offers.size(); ti++) {
             MerchantOffer offer = offers.get(ti);
+            if (librarianItem(offer.getResult()) || librarianItem(offer.getCostA()) || librarianItem(offer.getCostB())) {
+                librarian = true;
+            }
             if (offer.getUses() > 0) {
                 traded = true;
             }
@@ -104,6 +111,10 @@ public final class VillagerReader {
             //#endif
         }
         Collections.sort(sig);
-        return new Scan(books, String.join("|", sig), traded);
+        return new Scan(books, String.join("|", sig), traded, librarian);
+    }
+
+    private static boolean librarianItem(ItemStack st) {
+        return st.getItem() == Items.PAPER || st.getItem() == Items.BOOK || st.getItem() == Items.BOOKSHELF || st.getItem() == Items.ENCHANTED_BOOK;
     }
 }

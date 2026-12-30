@@ -205,4 +205,25 @@ public final class RerollerConfig {
     private static int clamp(int v, int lo, int hi) {
         return Math.max(lo, Math.min(hi, v));
     }
+
+    /** Speed presets: {name, pause between actions, time to take the job, give-up timeout (s)}. */
+    public static final String[] SPEED_NAMES = {"Careful", "Normal", "Quick"};
+    private static final int[][] SPEEDS = {{6, 40, 120}, {2, 20, 60}, {1, 10, 40}};
+
+    /** The preset the three timing settings match, or -1 (custom). */
+    public int speedPreset() {
+        for (int i = 0; i < SPEEDS.length; i++) {
+            if (actionDelayTicks == SPEEDS[i][0] && claimWaitTicks == SPEEDS[i][1] && claimTimeoutSeconds == SPEEDS[i][2]) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public void applySpeed(int i) {
+        int[] s = SPEEDS[Math.floorMod(i, SPEEDS.length)];
+        actionDelayTicks = s[0];
+        claimWaitTicks = s[1];
+        claimTimeoutSeconds = s[2];
+    }
 }

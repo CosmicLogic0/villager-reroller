@@ -549,6 +549,33 @@ public final class RerollerScreen extends Screen {
         x += this.font.width(wanted + " wanted  ·  ");
         g.text(this.font, "  ·  ", x - this.font.width("  ·  "), y, MUTED, false);
         g.text(this.font, avoided + " avoided", x, y, avoided > 0 ? RED : MUTED, false);
+        x += this.font.width(avoided + " avoided");
+        if (wanted > 0 || cfg.acceptAnyNotAvoided) {
+            dev.villagerreroller.logic.Odds.Result odds = dev.villagerreroller.game.OddsCache.get(Minecraft.getInstance(), cfg);
+            if (odds.poolSize > 0) {
+                String os = "  ·  odds " + odds.oneIn();
+                g.text(this.font, os, x, y, odds.impossible() ? RED : GOLD, false);
+                List<String> ol = new java.util.ArrayList<>();
+                if (odds.impossible()) {
+                    ol.add("Nothing you picked can show up within your limits:");
+                    ol.add("raise a price limit (100% = cheapest possible) or");
+                    ol.add("lower a minimum level. Rerolling won't start like this.");
+                } else {
+                    ol.add("Per reroll: " + String.format(java.util.Locale.ROOT, "%.2f", odds.perReroll * 100) + "% (" + odds.oneIn() + ")");
+                    ol.add("About " + odds.expected() + " rerolls on average; half the time within " + odds.within(0.5) + ",");
+                    ol.add("9 times in 10 within " + odds.within(0.9) + ".");
+                    ol.add("Likeliest:");
+                    for (int i = 0; i < Math.min(5, odds.parts.size()); i++) {
+                        dev.villagerreroller.logic.Odds.Part pt = odds.parts.get(i);
+                        ol.add("  " + pt.name + " - " + dev.villagerreroller.logic.Odds.oneIn(pt.chance));
+                    }
+                    if (odds.parts.size() > 5) {
+                        ol.add("  ...and " + (odds.parts.size() - 5) + " more");
+                    }
+                }
+                zones.add(new Zone(x, y - 2, x + this.font.width(os), y + 10, null, tip("Odds of a book you'd take", ol.toArray(new String[0]))));
+            }
+        }
 
         int rx = ix + iw;
         rx = link(g, mx, my, rx, y, "Collapse all", b -> EXPANDED.clear());
@@ -1078,6 +1105,15 @@ public final class RerollerScreen extends Screen {
                 notice(n == 0 ? "Setup check passed." : "Setup check: " + n + " thing" + (n == 1 ? "" : "s") + " to fix (close the menu to read chat).",
                         n == 0 ? GREEN : RED);
             }, ctip);
+        });
+        rows.add(() -> {
+            int sp = cfg.speedPreset();
+            List<Component> ptip = tip("Speed: " + (sp < 0 ? "custom" : RerollerConfig.SPEED_NAMES[sp]), "Sets the three timings below in one go.",
+                    "Careful: laggy servers, slow villagers.", "Normal: the default.", "Quick: singleplayer and fast servers.",
+                    "Click: next. Right-click: back.");
+            settingTitle(g, mx, my, yy[0], right, "Speed", sp < 0 ? "custom" : null, ptip);
+            button(g, mx, my, right - 84, yy[0] + 1, 80, 18, sp < 0 ? "Custom" : RerollerConfig.SPEED_NAMES[sp], Style.NORMAL, true,
+                    b -> cfg.applySpeed(sp < 0 ? 1 : sp + (b == 1 ? -1 : 1)), ptip);
         });
         rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Pause between actions", cfg.actionDelayTicks + "t", () -> cfg.actionDelayTicks,
                 v -> cfg.actionDelayTicks = v, 1, 40, 1, tip("Pause between actions", "Ticks (1/20 s) between breaking, placing and", "talking. Raise it on a laggy server; 2 is the default.")));

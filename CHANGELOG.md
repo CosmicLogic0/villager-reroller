@@ -1,3 +1,11 @@
+## 1.8.0 - Smarter rerolling
+- **Odds**: the menu's footer shows your chance per reroll of a book you'd take ("odds 1 in 38"), worked out from how the game actually rolls librarian trades and checked against your exact rules (levels, price limits, the emerald cap, "accept any"). Hover it for the average number of rerolls, the half-the-time and 9-in-10 numbers, and your likeliest enchants. `/vr odds` prints the same.
+- **Impossible settings are caught before you start**: if nothing you picked can ever show up (say a price limit under 100%), rerolling won't start and tells you what to loosen, instead of running forever.
+- **Panel**: while rerolling it shows the odds and the average time per find, and tells you when you're on an unlucky streak.
+- **Speed presets** (Settings, or `/vr speed careful|normal|quick`): sets the pause, job wait and timeout in one go - Careful for laggy servers, Quick for singleplayer.
+- **Wrong job spotted at once**: a villager that took a different job block (composter, barrel...) is noticed the first time its trades open, instead of after three job timeouts. In a trading hall it's skipped.
+- Starting rerolling shows the odds in chat.
+
 ## 1.7.0 - Remembered setups
 - **Your setup is remembered.** Calibration (every villager, its lectern spot, the breaking tool, the bed) is saved for each world and each server, and restored when you join again - even after restarting the game. No more redoing the routine every time.
 - Villagers are found again by their UUID after rejoining, so it works even though Minecraft gives them new ids each time.

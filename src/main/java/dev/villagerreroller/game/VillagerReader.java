@@ -27,8 +27,10 @@ public final class VillagerReader {
     /**
      * @param books     every enchanted-book-for-emeralds trade found
      * @param signature a stable string describing all trades, used to notice when nothing re-rolled
+     * @param librarian the trades are a librarian's (every librarian trades paper, books or bookshelves): false means the
+     *                  villager has another job, so placing a lectern will never change it
      */
-    public record Scan(List<BookOffer> books, String signature, boolean traded) {
+    public record Scan(List<BookOffer> books, String signature, boolean traded, boolean librarian) {
     }
 
     /** @return null while no villager screen is open or its trades haven't arrived yet. */
@@ -46,8 +48,12 @@ public final class VillagerReader {
         List<String> sig = new ArrayList<>();
         // a villager that has been traded with (it has XP) keeps its trades forever: no rerolling it
         boolean traded = screen.getMenu().getTraderXp() > 0;
+        boolean librarian = false;
         for (int ti = 0; ti < offers.size(); ti++) {
             MerchantOffer offer = offers.get(ti);
+            if (librarianItem(offer.getResult()) || librarianItem(offer.getCostA()) || librarianItem(offer.getCostB())) {
+                librarian = true;
+            }
             if (offer.getUses() > 0) {
                 traded = true;
             }
@@ -76,6 +82,10 @@ public final class VillagerReader {
             }
         }
         Collections.sort(sig);
-        return new Scan(books, String.join("|", sig), traded);
+        return new Scan(books, String.join("|", sig), traded, librarian);
+    }
+
+    private static boolean librarianItem(ItemStack st) {
+        return st.getItem() == Items.PAPER || st.getItem() == Items.BOOK || st.getItem() == Items.BOOKSHELF || st.getItem() == Items.ENCHANTED_BOOK;
     }
 }

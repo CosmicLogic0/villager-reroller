@@ -205,6 +205,42 @@ public final class VillagerRerollerClient implements ClientModInitializer {
                                                     : CALIBRATION.stationCount() + " left."));
                                             return 1;
                                         })))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("odds")
+                                .executes(ctx -> {
+                                    Minecraft mc = Minecraft.getInstance();
+                                    dev.villagerreroller.logic.Odds.Result o = dev.villagerreroller.game.OddsCache.fresh(mc, config);
+                                    if (!config.hasAnyTarget()) {
+                                        Msg.info(mc, "Nothing selected yet. Mark some enchants as Want in the menu (V).");
+                                    } else if (o.poolSize == 0) {
+                                        Msg.info(mc, "Can't work out the odds here.");
+                                    } else if (o.impossible()) {
+                                        Msg.warn(mc, "Nothing you picked can show up within your limits. Raise a price limit or lower a minimum level.");
+                                    } else {
+                                        Msg.info(mc, "Odds per reroll: " + o.oneIn() + ". About " + o.expected() + " rerolls on average, half the time within "
+                                                + o.within(0.5) + ", 9 times in 10 within " + o.within(0.9) + ".");
+                                        for (int i = 0; i < Math.min(5, o.parts.size()); i++) {
+                                            Msg.info(mc, "  " + o.parts.get(i).name + " - " + dev.villagerreroller.logic.Odds.oneIn(o.parts.get(i).chance));
+                                        }
+                                    }
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("speed")
+                                .then(com.mojang.brigadier.builder.RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("preset",
+                                                com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> {
+                                            Minecraft mc = Minecraft.getInstance();
+                                            String n = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "preset");
+                                            for (int i = 0; i < RerollerConfig.SPEED_NAMES.length; i++) {
+                                                if (RerollerConfig.SPEED_NAMES[i].equalsIgnoreCase(n)) {
+                                                    config.applySpeed(i);
+                                                    ConfigIO.save(config);
+                                                    Msg.ok(mc, "Speed: " + RerollerConfig.SPEED_NAMES[i] + ".");
+                                                    return 1;
+                                                }
+                                            }
+                                            Msg.warn(mc, "Speed presets: careful, normal, quick.");
+                                            return 0;
+                                        })))
                         .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("toolguard")
                                 .executes(ctx -> {
                                     config.protectTools = !config.protectTools;
@@ -349,6 +385,15 @@ public final class VillagerRerollerClient implements ClientModInitializer {
                     CALIBRATION.reset();
                     LOGGER.info("VRTEST setup memory restored={} same={} missing villager={} world known={}", n, same, missing,
                             dev.villagerreroller.game.WorldId.of(mc) != null);
+                }
+                {
+                    dev.villagerreroller.logic.RerollerConfig oc = new dev.villagerreroller.logic.RerollerConfig();
+                    dev.villagerreroller.logic.EnchantRule wr = new dev.villagerreroller.logic.EnchantRule();
+                    wr.mode = dev.villagerreroller.logic.EnchantRule.Mode.WANT;
+                    oc.rules.put("minecraft:mending", wr);
+                    dev.villagerreroller.logic.Odds.Result o = dev.villagerreroller.logic.Odds.compute(dev.villagerreroller.game.OddsCache.pool(mc), oc);
+                    LOGGER.info("VRTEST odds pool>0={} mending possible={} ({}) speed preset={}", o.poolSize > 0, !o.impossible(), o.oneIn(),
+                            new dev.villagerreroller.logic.RerollerConfig().speedPreset());
                 }
                 mc.gui.setScreen(null);
             } else if (selftestTicks == 410) {
