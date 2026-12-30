@@ -92,6 +92,9 @@ public final class RerollController {
     private int rerolls;
     private int sameOfferStreak;
     private int station;
+    /** Rerolls and time when work on the current villager began (for the History page). */
+    private int stationRerolls;
+    private long stationStartMs;
     /** The book being bought (lock in), and the inventory counts before buying it. */
     private OfferMatcher.MatchResult lockMatch;
     private int booksBefore;
@@ -175,6 +178,8 @@ public final class RerollController {
         }
         state = first;
         station = 0;
+        stationRerolls = 0;
+        stationStartMs = System.currentTimeMillis();
         breakSlot = cal.breakSlot;
         paused = false;
         stats.start(cal.stationCount());
@@ -218,6 +223,8 @@ public final class RerollController {
         }
         running = false;
         stats.stop(reason, success);
+        dev.villagerreroller.VillagerRerollerClient.HISTORY.addRun(rerolls, System.currentTimeMillis() - startedAtMs);
+        dev.villagerreroller.VillagerRerollerClient.HISTORY.save(dev.villagerreroller.config.ConfigIO.historyPath());
         cleanup(mc);
         long secs = Math.max(1, (System.currentTimeMillis() - startedAtMs) / 1000);
         String stats = " (" + rerolls + " rerolls in " + secs + "s)";
@@ -232,6 +239,10 @@ public final class RerollController {
 
     /** Used on disconnect, when there's no player left to message. */
     public void stopSilently() {
+        if (running) {
+            dev.villagerreroller.VillagerRerollerClient.HISTORY.addRun(rerolls, System.currentTimeMillis() - startedAtMs);
+            dev.villagerreroller.VillagerRerollerClient.HISTORY.save(dev.villagerreroller.config.ConfigIO.historyPath());
+        }
         running = false;
         stats.clear();
         GameActions.releaseMovement(Minecraft.getInstance());
@@ -593,6 +604,17 @@ public final class RerollController {
     /** A wanted book was found (and maybe bought): next villager, or stop with the trade screen open. */
     private void finishFind(Minecraft mc, OfferMatcher.MatchResult m, boolean locked, RerollerConfig cfg) {
         stats.found(shortDescribe(m) + (locked ? " - locked in" : ""));
+        dev.villagerreroller.logic.History.Find f = new dev.villagerreroller.logic.History.Find();
+        f.time = System.currentTimeMillis();
+        f.enchantId = m.offer().enchantId();
+        f.name = m.offer().displayName();
+        f.price = m.offer().price();
+        f.percent = m.percent();
+        f.rerolls = rerolls - stationRerolls;
+        f.millis = f.time - stationStartMs;
+        f.locked = locked;
+        f.villager = station + 1;
+        dev.villagerreroller.VillagerRerollerClient.HISTORY.add(f);
         if (station + 1 < cal.stationCount()) {
             nextStation(mc, m, locked, cfg);
             return;
@@ -657,6 +679,8 @@ public final class RerollController {
     private void advanceStation(Minecraft mc, RerollerConfig cfg) {
         GameActions.closeScreenAndContainer(mc);
         station++;
+        stationRerolls = rerolls;
+        stationStartMs = System.currentTimeMillis();
         cal.select(station);
         breakSlot = cal.breakSlot;
         stats.station(station);

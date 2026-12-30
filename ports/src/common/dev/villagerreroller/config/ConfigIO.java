@@ -34,6 +34,11 @@ public final class ConfigIO {
         return configDir.resolve("villagerreroller.json");
     }
 
+    /** config/villagerreroller-history.json: every book found, and lifetime totals. */
+    public static Path historyPath() {
+        return path().resolveSibling("villagerreroller-history.json");
+    }
+
     public static RerollerConfig load() {
         Path p = path();
         RerollerConfig cfg = null;

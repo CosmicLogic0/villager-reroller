@@ -37,7 +37,7 @@ import java.util.Map;
  *
  *   [book] Villager Reroller                         [Start] [x]
  *          * Calibrated. Ready.
- *   [Calibrate] [Bed] [Profiles] [Settings] [Server] [Accept any]
+ *   [Calibrate] [Bed] [Profiles] [Settings] [History] [Accept any]
  *   [search......] [Show: All] [Want all] [Avoid all] [Clear]
  *   v [sword] Swords & Axes                    2 wanted   7
  *       [icon] Sharpness     [Want] [Max V]  - 150% [emerald] 25 +
@@ -121,6 +121,11 @@ public final class RerollerScreen extends Screen {
 
     // panel geometry, set by layout()
     private int px, py, pw, ph, ix, iw, toolbarY, filterY, listTop, listBottom;
+
+    /** CI only: show the History page. */
+    public static void historyForTest(boolean open) {
+        historyOpen = open;
+    }
 
     /** CI only: show the Profiles page. */
     public static void profilesForTest(boolean open) {
@@ -214,9 +219,12 @@ public final class RerollerScreen extends Screen {
         drawHeader(g, mouseX, mouseY);
         drawToolbar(g, mouseX, mouseY, cfg);
         List<EnchantCatalog.Entry> shown = shownEntries(cfg);
-        searchBox.visible = !settingsOpen && !profilesOpen;
-        nameBox.visible = profilesOpen && !settingsOpen;
-        if (profilesOpen && !settingsOpen) {
+        searchBox.visible = !settingsOpen && !profilesOpen && !historyOpen;
+        nameBox.visible = profilesOpen && !settingsOpen && !historyOpen;
+        if (historyOpen) {
+            drawHistoryTop(g, mouseX, mouseY);
+            drawHistory(g, mouseX, mouseY);
+        } else if (profilesOpen && !settingsOpen) {
             drawProfilesTop(g, mouseX, mouseY, cfg);
             drawProfiles(g, mouseX, mouseY, cfg);
         } else if (settingsOpen) {
@@ -306,6 +314,7 @@ public final class RerollerScreen extends Screen {
         toggle(g, mx, my, x, y, bw, "Profiles", profilesOpen, true, b -> {
             profilesOpen = !profilesOpen;
             settingsOpen = false;
+            historyOpen = false;
             scroll = 0;
         }, tip("Profiles", "Save and load enchant lists, use a preset", "(Tools, Armor, Weapons...) or share a code."
                 + (cfg.activeProfile.isEmpty() ? "" : " Now: " + cfg.activeProfile)));
@@ -314,19 +323,17 @@ public final class RerollerScreen extends Screen {
         toggle(g, mx, my, x, y, bw, "Settings", settingsOpen, true, b -> {
             settingsOpen = !settingsOpen;
             profilesOpen = false;
+            historyOpen = false;
             scroll = 0;
         }, tip("Settings", "Tool guard, emerald cap, alt-tab, night,", "sounds, panel and timing options."));
         x += bw + 6;
 
-        toggle(g, mx, my, x, y, bw, "Server", serverInList, true, b -> {
-            String msg = CreatorServer.add(ConfigIO.gameDir());
-            serverInList = CreatorServer.added(ConfigIO.gameDir());
-            Msg.info(mc, msg);
-        }, serverInList
-                ? tip("Logic Survival: in your servers", "The survival server run by the maker of this mod",
-                        "(" + CreatorServer.IP + "). It's in your Multiplayer list;", "delete it there if you don't want it.")
-                : tip("Add Logic Survival", "The survival server run by the maker of this mod",
-                        "(" + CreatorServer.IP + "). Click to add it to the end", "of your Multiplayer list. Delete it there any time."));
+        toggle(g, mx, my, x, y, bw, "History", historyOpen, true, b -> {
+            historyOpen = !historyOpen;
+            settingsOpen = false;
+            profilesOpen = false;
+            scroll = 0;
+        }, tip("History", "Every book the mod has found, lifetime", "stats and records. " + VillagerRerollerClient.HISTORY.finds.size() + " so far."));
         x += bw + 6;
 
         toggle(g, mx, my, x, y, iw - (x - ix), "Accept any", cfg.acceptAnyNotAvoided, true,
@@ -690,6 +697,102 @@ public final class RerollerScreen extends Screen {
         return out;
     }
 
+    // ------------------------------------------------------------------ history page
+
+    /** History page open instead of the enchant list (the History button in the toolbar). */
+    private static boolean historyOpen;
+    private boolean confirmClear;
+
+    private void drawHistory(GuiGraphicsExtractor g, int mx, int my) {
+        dev.villagerreroller.logic.History h = VillagerRerollerClient.HISTORY;
+        int right = ix + iw - 8;
+        List<Runnable> rows = new ArrayList<>();
+        final int[] yy = new int[1];
+        long hours = h.totalMillis / 3600000;
+        long mins = h.totalMillis / 60000 % 60;
+        rows.add(() -> sectionLine(g, yy[0], right, "Lifetime"));
+        rows.add(() -> g.text(this.font, h.finds.size() + " books found  ·  " + h.totalRerolls + " rerolls  ·  " + h.totalRuns + " runs  ·  "
+                + (hours > 0 ? hours + "h " : "") + mins + "m rerolling", ix + 6, yy[0] + 6, TEXT, false));
+        if (!h.finds.isEmpty()) {
+            dev.villagerreroller.logic.History.Find lucky = h.luckiest();
+            dev.villagerreroller.logic.History.Find longest = h.longest();
+            String fav = h.favourite();
+            rows.add(() -> g.text(this.font, fit("Average " + String.format(java.util.Locale.ROOT, "%.1f", h.averageRerolls()) + " rerolls per book"
+                    + (fav.isEmpty() ? "" : "  ·  most found: " + fav.replace("\t", " (") + ")"), right - ix - 12), ix + 6, yy[0] + 6, MUTED, false));
+            rows.add(() -> g.text(this.font, fit("Luckiest: " + lucky.name + " after " + lucky.rerolls + " reroll" + (lucky.rerolls == 1 ? "" : "s")
+                    + "  ·  longest hunt: " + longest.name + " after " + longest.rerolls, right - ix - 12), ix + 6, yy[0] + 6, GOLD, false));
+        }
+        rows.add(() -> {
+            sectionLine(g, yy[0], right, "Books found (newest first)");
+            button(g, mx, my, right - 168, yy[0] + 1, 92, 18, "Copy as table", Style.NORMAL, !h.finds.isEmpty(), b -> {
+                setClipboard(h.csv());
+                notice("Copied " + h.finds.size() + " finds as a table: paste into a spreadsheet.", GREEN);
+            }, tip("Copy as table", "Puts every find on the clipboard as CSV text", "(date, enchant, emeralds, %, rerolls, time, locked)."));
+            button(g, mx, my, right - 72, yy[0] + 1, 68, 18, confirmClear ? "Sure?" : "Clear", Style.DANGER, !h.finds.isEmpty() || h.totalRuns > 0, b -> {
+                if (confirmClear) {
+                    h.clear();
+                    h.save(ConfigIO.historyPath());
+                    confirmClear = false;
+                    notice("History cleared.", MUTED);
+                } else {
+                    confirmClear = true;
+                }
+            }, tip(confirmClear ? "Click again to clear" : "Clear history", "Deletes every find and the lifetime totals."));
+        });
+        if (h.finds.isEmpty()) {
+            rows.add(() -> g.text(this.font, "Nothing yet - every book the mod finds shows up here.", ix + 6, yy[0] + 6, MUTED, false));
+        }
+        for (dev.villagerreroller.logic.History.Find f : new ArrayList<>(h.finds)) {
+            rows.add(() -> {
+                int y = yy[0];
+                boolean hover = mx >= ix && mx < right && my >= y && my < y + ROW_H - 1;
+                if (hover) {
+                    g.fill(ix, y, right, y + ROW_H - 1, ROW_HOVER);
+                }
+                g.item(icon(EnchantInfo.icon(f.enchantId)), ix + 4, y + 1);
+                g.text(this.font, dev.villagerreroller.logic.History.date(f.time), ix + 24, y + 6, MUTED, false);
+                g.text(this.font, fit(f.name, 110), ix + 100, y + 6, f.locked ? GREEN : TEXT, false);
+                long s = f.millis / 1000;
+                String info = f.price + " em (" + f.percent + "%)  ·  " + f.rerolls + " rerolls  ·  " + (s >= 60 ? s / 60 + "m " + s % 60 + "s" : s + "s")
+                        + (f.locked ? "  ·  locked in" : "");
+                g.text(this.font, fit(info, right - (ix + 214)), ix + 214, y + 6, MUTED, false);
+                zones.add(new Zone(ix, y, right, y + ROW_H - 1, null, tip(f.name, "Found " + dev.villagerreroller.logic.History.date(f.time)
+                        + (f.villager > 1 ? " at villager " + f.villager : ""), f.price + " emeralds (" + f.percent + "% of the cheapest possible)",
+                        f.rerolls + " rerolls in " + (s >= 60 ? s / 60 + "m " + s % 60 + "s" : s + "s"), f.locked ? "Locked in (bought by the mod)" : "Left for you to buy")));
+            });
+        }
+
+        int visible = Math.max(1, (listBottom - listTop) / ROW_H);
+        int maxScroll = Math.max(0, rows.size() - visible);
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+        for (int i = scroll; i < Math.min(rows.size(), scroll + visible); i++) {
+            yy[0] = listTop + (i - scroll) * ROW_H;
+            rows.get(i).run();
+        }
+        int tx = ix + iw - 4;
+        g.fill(tx, listTop, tx + 4, listTop + visible * ROW_H, TRACK);
+        if (maxScroll > 0) {
+            int trackH = visible * ROW_H;
+            int thumbH = Math.max(14, trackH * visible / rows.size());
+            int thumbY = listTop + (trackH - thumbH) * scroll / maxScroll;
+            g.fill(tx, thumbY, tx + 4, thumbY + thumbH, THUMB);
+        }
+        if (System.currentTimeMillis() < noticeUntil) {
+            g.text(this.font, fit(notice, iw), ix, listBottom + 6, noticeColor, false);
+        } else {
+            g.text(this.font, "Saved in config/villagerreroller-history.json", ix, listBottom + 6, DIM, false);
+        }
+    }
+
+    private void drawHistoryTop(GuiGraphicsExtractor g, int mx, int my) {
+        g.text(this.font, "History", ix, filterY + 5, GOLD, true);
+        g.text(this.font, "Every book the mod has found.", ix + this.font.width("History") + 10, filterY + 5, MUTED, false);
+        button(g, mx, my, ix + iw - 80, filterY, 80, 18, "Back to list", Style.NORMAL, true, b -> {
+            historyOpen = false;
+            scroll = 0;
+        }, tip("Back", "Back to the enchant list."));
+    }
+
     // ------------------------------------------------------------------ profiles page
 
     /** Profiles page open instead of the enchant list (the Profiles button in the toolbar). */
@@ -940,6 +1043,19 @@ public final class RerollerScreen extends Screen {
         rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Give up on a villager after", cfg.claimTimeoutSeconds + "s", () -> cfg.claimTimeoutSeconds,
                 v -> cfg.claimTimeoutSeconds = v, 10, 600, 10, tip("Job timeout", "If the villager still hasn't taken the job after", "this long, the lectern is broken and placed again.")));
         rows.add(() -> {
+            List<Component> stip = serverInList
+                    ? tip("Logic Survival: in your servers", "The survival server run by the maker of this mod",
+                            "(" + CreatorServer.IP + "). It's in your Multiplayer list;", "delete it there if you don't want it.")
+                    : tip("Add Logic Survival", "The survival server run by the maker of this mod",
+                            "(" + CreatorServer.IP + "). Click to add it to the end", "of your Multiplayer list. Delete it there any time.");
+            settingTitle(g, mx, my, yy[0], right, "Logic Survival server", serverInList ? "in your list" : null, stip);
+            button(g, mx, my, right - 64, yy[0] + 1, 60, 18, serverInList ? "Added" : "Add", Style.NORMAL, !serverInList, b -> {
+                String msg = CreatorServer.add(ConfigIO.gameDir());
+                serverInList = CreatorServer.added(ConfigIO.gameDir());
+                notice(msg, GREEN);
+            }, stip);
+        });
+        rows.add(() -> {
             settingTitle(g, mx, my, yy[0], right, "Reset settings", null, tip("Reset settings", "Puts everything on this page back to its default.", "Your enchant choices are kept."));
             button(g, mx, my, right - 64, yy[0] + 1, 60, 18, "Reset", Style.DANGER, true, b -> cfg.resetSettings(),
                     tip("Reset settings", "Puts everything on this page back to its default.", "Your enchant choices are kept."));
@@ -972,6 +1088,9 @@ public final class RerollerScreen extends Screen {
 
     private static void setClipboard(String s) {
         Minecraft.getInstance().keyboardHandler.setClipboard(s);
+        if (System.currentTimeMillis() < noticeUntil) {
+            g.text(this.font, fit(notice, iw), ix, listBottom + 6, noticeColor, false);
+        }
     }
 
     private void drawSettingsTop(GuiGraphicsExtractor g, int mx, int my) {

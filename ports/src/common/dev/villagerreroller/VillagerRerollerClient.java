@@ -31,6 +31,8 @@ public final class VillagerRerollerClient {
     public static final String MOD_ID = "villagerreroller";
 
     public static RerollerConfig config = new RerollerConfig();
+    /** Every book found, and lifetime totals (the History page). */
+    public static dev.villagerreroller.logic.History HISTORY = new dev.villagerreroller.logic.History();
     public static final Calibration CALIBRATION = new Calibration();
     public static final RerollController CONTROLLER = new RerollController(CALIBRATION, () -> config);
 
@@ -50,6 +52,7 @@ public final class VillagerRerollerClient {
 
     public static void init() {
         config = ConfigIO.load();
+        HISTORY = dev.villagerreroller.logic.History.load(ConfigIO.historyPath());
         // the creator's server goes in the Multiplayer list once, on first start (the mod pages say so)
         if (dev.villagerreroller.logic.CreatorServer.firstStart(config, ConfigIO.gameDir())) {
             ConfigIO.save(config);
@@ -172,6 +175,21 @@ public final class VillagerRerollerClient {
                             Msg.info(Minecraft.getInstance(), "Lock in " + (config.lockIn ? "on: found books are bought right away (needs emeralds + a book)." : "off: found books are left for you to buy."));
                             return 1;
                         }))
+                .then(LiteralArgumentBuilder.<S>literal("history")
+                        .executes(ctx -> {
+                            Minecraft mc = Minecraft.getInstance();
+                            if (HISTORY.finds.isEmpty()) {
+                                Msg.info(mc, "No books found yet. Every find shows up on the History page of the menu (V).");
+                                return 1;
+                            }
+                            Msg.info(mc, HISTORY.finds.size() + " books found, " + HISTORY.totalRerolls + " rerolls in total. Latest:");
+                            for (int i = 0; i < Math.min(5, HISTORY.finds.size()); i++) {
+                                dev.villagerreroller.logic.History.Find f = HISTORY.finds.get(i);
+                                Msg.info(mc, "  " + dev.villagerreroller.logic.History.date(f.time) + "  " + f.name + " - " + f.price + " emeralds, "
+                                        + f.rerolls + " rerolls" + (f.locked ? ", locked in" : ""));
+                            }
+                            return 1;
+                        }))
                 .then(LiteralArgumentBuilder.<S>literal("toolguard")
                         .executes(ctx -> {
                             config.protectTools = !config.protectTools;
@@ -252,10 +270,23 @@ public final class VillagerRerollerClient {
                 RerollerScreen.profilesForTest(true);   // draw the Profiles page for a while
             } else if (selftestTicks == 180) {
                 RerollerScreen.profilesForTest(false);
+                dev.villagerreroller.logic.History.Find tf = new dev.villagerreroller.logic.History.Find();
+                tf.time = System.currentTimeMillis();
+                tf.enchantId = "minecraft:mending";
+                tf.name = "Mending";
+                tf.price = 20;
+                tf.percent = 100;
+                tf.rerolls = 12;
+                HISTORY.add(tf);
+                RerollerScreen.historyForTest(true);   // draw the History page for a while
                 String code = dev.villagerreroller.logic.ShareCode.encode(config.rules, config.acceptAnyNotAvoided);
                 LOGGER.info("VRTEST profiles page drawn, code ok={}", dev.villagerreroller.logic.ShareCode.decode(code).ok());
                 config.profiles.clear();
                 config.activeProfile = "";
+            } else if (selftestTicks == 195) {
+                RerollerScreen.historyForTest(false);
+                LOGGER.info("VRTEST history page drawn, finds={} csv lines={}", HISTORY.finds.size(), HISTORY.csv().split("\n").length);
+                HISTORY.clear();
             } else if (selftestTicks == 200) {
                 boolean open = V.screen(mc) instanceof RerollerScreen;
                 int enchants = dev.villagerreroller.game.EnchantCatalog.tradeable(mc).size();

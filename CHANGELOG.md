@@ -1,3 +1,11 @@
+## 1.5.0 - History & stats
+- **History page** (the **History** button in the menu): every book the mod finds is saved - date, enchant, price (and % of the cheapest possible), how many rerolls and how long it took, which villager, and whether it was locked in. Hover a row for the details.
+- **Lifetime stats**: books found, total rerolls, runs and time spent rerolling, average rerolls per book, your most-found enchant, your luckiest find and your longest hunt.
+- **Copy as table**: puts your whole history on the clipboard as CSV, ready to paste into a spreadsheet. **Clear** (click twice) starts over.
+- `/vr history` shows your latest finds in chat.
+- Saved in `config/villagerreroller-history.json`, separate from your settings.
+- The Logic Survival button moved to the Settings page.
+
 ## 1.4.0 - Lock in & trading halls
 - **Lock in found books** (Settings, or `/vr lockin`): when a wanted book shows up, the mod buys it right away. A villager you've traded with keeps its trades forever, so nothing can re-roll it by accident. It needs the book's emeralds and one book in your inventory; if you don't have them, it tells you and leaves the lectern in place as before.
 - **Never throws away a good villager**: when a calibrated lectern is already placed (from an earlier run, or a villager you skipped), the mod opens the trades first. If it already offers a wanted book, it's kept - no breaking.
