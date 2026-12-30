@@ -307,4 +307,13 @@ public final class V {
             // a sound must never break rerolling
         }
     }
+
+    /** Whether placing a block there would replace what's there (air, grass, snow...). */
+    public static boolean replaceable(net.minecraft.world.level.block.state.BlockState b) {
+        //#if MC >= 1.20
+        return b.canBeReplaced();
+        //#else
+        return b.getMaterial().isReplaceable();
+        //#endif
+    }
 }

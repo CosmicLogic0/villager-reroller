@@ -53,6 +53,7 @@ public final class VillagerRerollerClient implements ClientModInitializer {
     public void onInitializeClient() {
         config = ConfigIO.load();
         HISTORY = dev.villagerreroller.logic.History.load(ConfigIO.historyPath());
+        CALIBRATION.onChange = () -> dev.villagerreroller.reroll.SetupMemory.save(Minecraft.getInstance());
         dev.villagerreroller.gui.RerollHud.init();
         // the creator's server goes in the Multiplayer list once, on first start (the mod pages say so)
         if (dev.villagerreroller.logic.CreatorServer.firstStart(config, ConfigIO.gameDir())) {
@@ -79,6 +80,7 @@ public final class VillagerRerollerClient implements ClientModInitializer {
                 openMenuNextTick = false;
                 mc.gui.setScreen(new RerollerScreen());
             }
+            dev.villagerreroller.reroll.SetupMemory.tick(mc);
             CALIBRATION.tick(mc);
             CONTROLLER.tick(mc);
             dev.villagerreroller.game.Sounds.tick(mc);
@@ -165,6 +167,44 @@ public final class VillagerRerollerClient implements ClientModInitializer {
                                     }
                                     return 1;
                                 }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("forget")
+                                .executes(ctx -> {
+                                    dev.villagerreroller.reroll.SetupMemory.forget(Minecraft.getInstance());
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("restore")
+                                .executes(ctx -> {
+                                    dev.villagerreroller.reroll.SetupMemory.restoreNow(Minecraft.getInstance());
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("setups")
+                                .executes(ctx -> {
+                                    dev.villagerreroller.reroll.SetupMemory.list(Minecraft.getInstance());
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("check")
+                                .executes(ctx -> {
+                                    dev.villagerreroller.reroll.SetupMemory.check(Minecraft.getInstance(), true);
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("removevillager")
+                                .then(com.mojang.brigadier.builder.RequiredArgumentBuilder.<FabricClientCommandSource, Integer>argument("number",
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64))
+                                        .executes(ctx -> {
+                                            Minecraft mc = Minecraft.getInstance();
+                                            int n = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "number");
+                                            if (CONTROLLER.isRunning()) {
+                                                Msg.warn(mc, "Stop rerolling first (B).");
+                                                return 0;
+                                            }
+                                            if (!CALIBRATION.removeStation(n - 1)) {
+                                                Msg.warn(mc, "There's no villager " + n + " (" + CALIBRATION.stationCount() + " calibrated).");
+                                                return 0;
+                                            }
+                                            Msg.ok(mc, "Removed villager " + n + ". " + (CALIBRATION.stationCount() == 0 ? "Nothing is calibrated now."
+                                                    : CALIBRATION.stationCount() + " left."));
+                                            return 1;
+                                        })))
                         .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("toolguard")
                                 .executes(ctx -> {
                                     config.protectTools = !config.protectTools;
@@ -292,6 +332,24 @@ public final class VillagerRerollerClient implements ClientModInitializer {
                         && dev.villagerreroller.game.GameActions.countInventory(mc.player, net.minecraft.world.item.Items.EMERALD) == 0);
                 LOGGER.info("VRTEST toolguard slot={} full={}", dev.villagerreroller.game.GameActions.safeToolSlot(mc.player, 0, 10),
                         dev.villagerreroller.game.GameActions.inventoryFull(mc.player));
+                {
+                    dev.villagerreroller.logic.Setups.Setup st = new dev.villagerreroller.logic.Setups.Setup();
+                    dev.villagerreroller.logic.Setups.Spot sp = new dev.villagerreroller.logic.Setups.Spot();
+                    dev.villagerreroller.logic.Setups.Click ck = new dev.villagerreroller.logic.Setups.Click();
+                    ck.x = 1; ck.y = 64; ck.z = 2; ck.hx = 1.5; ck.hy = 65; ck.hz = 2.5; ck.face = "UP";
+                    sp.x = 1; sp.y = 65; sp.z = 2; sp.place = ck; sp.lecternSlot = 3; sp.villager = java.util.UUID.randomUUID().toString();
+                    sp.breakFace = "NORTH"; sp.breakSlot = 1;
+                    st.spots.add(sp);
+                    st.bed = ck;
+                    int n = CALIBRATION.restore(st);
+                    dev.villagerreroller.logic.Setups.Setup back = CALIBRATION.export();
+                    boolean same = back != null && back.spots.size() == 1 && back.spots.get(0).villager.equals(sp.villager)
+                            && back.spots.get(0).lecternSlot == 3 && "NORTH".equals(back.spots.get(0).breakFace) && back.bed != null && CALIBRATION.isDone();
+                    boolean missing = CALIBRATION.findVillager(mc, 0) == null;
+                    CALIBRATION.reset();
+                    LOGGER.info("VRTEST setup memory restored={} same={} missing villager={} world known={}", n, same, missing,
+                            dev.villagerreroller.game.WorldId.of(mc) != null);
+                }
                 mc.gui.setScreen(null);
             } else if (selftestTicks == 410) {
                 CALIBRATION.begin(mc);

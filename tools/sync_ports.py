@@ -13,11 +13,12 @@ def port(text):
     text = text.replace('mc.gui.screen()', 'V.screen(mc)')
     text = re.sub(r'\b(p|player)\.getX\(\)', r'V.x(\1)', text)
     text = re.sub(r'\b(p|player)\.getZ\(\)', r'V.z(\1)', text)
+    text = text.replace('b.canBeReplaced()', 'V.replaceable(b)')
     if 'V.' in text and 'import dev.villagerreroller.port.V;' not in text:
         text = text.replace('\nimport ', '\nimport dev.villagerreroller.port.V;\nimport ', 1)
     return text
 
-for rel in ['reroll/RerollController.java', 'reroll/Calibration.java']:
+for rel in ['reroll/RerollController.java', 'reroll/Calibration.java', 'reroll/SetupMemory.java']:
     src = (MAIN / rel).read_text()
     (PORT / rel).write_text(port(src))
     print('synced', rel)

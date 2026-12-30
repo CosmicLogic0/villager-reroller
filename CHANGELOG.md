@@ -1,3 +1,11 @@
+## 1.7.0 - Remembered setups
+- **Your setup is remembered.** Calibration (every villager, its lectern spot, the breaking tool, the bed) is saved for each world and each server, and restored when you join again - even after restarting the game. No more redoing the routine every time.
+- Villagers are found again by their UUID after rejoining, so it works even though Minecraft gives them new ids each time.
+- **Setup check** (`/vr check`, or Check in Settings): looks over your setup before you start - each villager loaded and in reach, lectern spots clear, a lectern in your hotbar, the bed still there, and whether you're standing where you calibrated. It runs by itself when a setup is restored.
+- **Remove one villager** from a trading-hall setup without recalibrating the rest: `/vr removevillager <number>`.
+- New commands: `/vr setups` (every saved world/server), `/vr restore` (load this one's again), `/vr forget` (drop it).
+- Settings: **Remember setups** (on by default) and **Saved setup here** with a Forget button. Saved in `config/villagerreroller-setups.json`; up to 64 worlds/servers.
+
 ## 1.6.0 - Alerts & panel
 - **Found banner**: when a book is found or locked in, a banner shows in the middle of the screen with the enchant, its price and (in a trading hall) which villager it was. If rerolling stops for any other reason, a red banner says why.
 - **Loud found alert** (Settings, off by default): after the fanfare it keeps chiming every few seconds until you move or close the trade screen - handy when you've tabbed out. Up to 30 seconds.

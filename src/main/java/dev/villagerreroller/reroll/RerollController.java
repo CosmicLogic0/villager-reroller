@@ -334,7 +334,7 @@ public final class RerollController {
     private Entity villager(Minecraft mc) {
         Entity v = mc.level.getEntity(cal.villagerId);
         if (v == null || !v.getUUID().equals(cal.villagerUuid)) {
-            return null;
+            return cal.findVillager(mc, station); // after rejoining the id is new: find it again by its UUID
         }
         return v;
     }

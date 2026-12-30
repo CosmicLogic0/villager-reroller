@@ -1051,6 +1051,34 @@ public final class RerollerScreen extends Screen {
                 tip("Found banner: " + (cfg.foundBanner ? "ON" : "OFF"), "A banner in the middle of the screen for a few", "seconds when a book is found, locked in, or", "rerolling stops.")));
         rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Loud found alert", cfg.loudAlert, b -> cfg.loudAlert = !cfg.loudAlert,
                 tip("Loud alert: " + (cfg.loudAlert ? "ON" : "OFF"), "After the fanfare, keep chiming every 3 seconds", "(up to 30 s) until you move or close the trade", "screen. Handy when you're in another window.", "Needs Sounds on.")));
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Remember setups", cfg.rememberSetups, b -> {
+                    cfg.rememberSetups = !cfg.rememberSetups;
+                    if (cfg.rememberSetups) {
+                        dev.villagerreroller.reroll.SetupMemory.save(Minecraft.getInstance());
+                    }
+                }, tip("Remember setups: " + (cfg.rememberSetups ? "ON" : "OFF"), "Saves your calibration (villagers, lecterns, bed)",
+                        "for each world and server, and restores it when", "you join again - no redoing the routine.", "/vr setups lists them, /vr forget drops this one.")));
+        rows.add(() -> {
+            boolean saved = dev.villagerreroller.reroll.SetupMemory.hasSaved();
+            String where = dev.villagerreroller.reroll.SetupMemory.label();
+            List<Component> ftip = tip("Saved setup here", saved ? "This " + where + " has a saved setup; it's" : "Nothing is saved for this " + (where == null ? "world" : where) + ".",
+                    saved ? "restored every time you join. Forget drops it." : "Calibrate (with Remember setups on) to save one.");
+            settingTitle(g, mx, my, yy[0], right, "Saved setup here", saved ? "saved" : "none", ftip);
+            button(g, mx, my, right - 64, yy[0] + 1, 60, 18, "Forget", Style.DANGER, saved, b -> {
+                dev.villagerreroller.reroll.SetupMemory.forget(Minecraft.getInstance());
+                notice("Forgot the saved setup for this " + where + ".", GREEN);
+            }, ftip);
+        });
+        rows.add(() -> {
+            List<Component> ctip = tip("Check setup", "Looks over your setup: villagers loaded and in", "reach, lectern spots clear, lecterns in your hotbar,",
+                    "standing where you calibrated. Results go to chat.");
+            settingTitle(g, mx, my, yy[0], right, "Check setup", null, ctip);
+            button(g, mx, my, right - 64, yy[0] + 1, 60, 18, "Check", Style.NORMAL, VillagerRerollerClient.CALIBRATION.isDone(), b -> {
+                int n = dev.villagerreroller.reroll.SetupMemory.check(Minecraft.getInstance(), true);
+                notice(n == 0 ? "Setup check passed." : "Setup check: " + n + " thing" + (n == 1 ? "" : "s") + " to fix (close the menu to read chat).",
+                        n == 0 ? GREEN : RED);
+            }, ctip);
+        });
         rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Pause between actions", cfg.actionDelayTicks + "t", () -> cfg.actionDelayTicks,
                 v -> cfg.actionDelayTicks = v, 1, 40, 1, tip("Pause between actions", "Ticks (1/20 s) between breaking, placing and", "talking. Raise it on a laggy server; 2 is the default.")));
         rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Give the villager", cfg.claimWaitTicks + "t", () -> cfg.claimWaitTicks,

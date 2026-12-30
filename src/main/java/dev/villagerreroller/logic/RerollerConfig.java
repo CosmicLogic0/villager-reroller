@@ -79,7 +79,9 @@ public final class RerollerConfig {
     /** Panel background opacity, in % (20-100). */
     public int hudOpacity = 70;
     /** A big banner in the middle of the screen when a book is found (or rerolling stops). */
-    public boolean foundBanner = true;
+    /** Save the calibration per world/server and restore it when you join again. */
+    public boolean rememberSetups = true;
+        public boolean foundBanner = true;
     /** Found alert: keep chiming every few seconds (up to 30 s) until you open the menu or move. */
     public boolean loudAlert = false;
 
@@ -94,6 +96,7 @@ public final class RerollerConfig {
 
     /** Puts every setting on the Settings page back to its default (enchant choices are kept). */
     public void resetSettings() {
+        rememberSetups = true;
         RerollerConfig d = new RerollerConfig();
         acceptAnyNotAvoided = d.acceptAnyNotAvoided;
         sounds = d.sounds;

@@ -39,6 +39,11 @@ public final class ConfigIO {
         return path().resolveSibling("villagerreroller-history.json");
     }
 
+    /** config/villagerreroller-setups.json: the calibration remembered per world/server. */
+    public static Path setupsPath() {
+        return path().resolveSibling("villagerreroller-setups.json");
+    }
+
     public static RerollerConfig load() {
         Path p = path();
         RerollerConfig cfg = null;

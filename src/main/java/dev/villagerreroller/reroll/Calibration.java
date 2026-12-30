@@ -14,7 +14,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,8 +30,8 @@ import java.util.UUID;
  * (its lectern spot and villager). Rerolling works through them in order. The public fields below always hold the
  * station being worked on; {@link #select} switches them.
  *
- * Everything recorded here lives in memory only (positions are specific to one world) and is
- * forgotten when you leave the world.
+ * What's recorded is also saved per world/server ({@link SetupMemory}), so rejoining restores it.
+ * A restored villager is found again by its UUID (entity ids change every time you join).
  */
 public final class Calibration {
 
@@ -79,6 +81,14 @@ public final class Calibration {
     private final List<Station> stations = new ArrayList<>();
     private boolean adding;
 
+    /** Where you stood when the last villager was calibrated (x, z). */
+    public double standX;
+    public double standZ;
+    /** Called whenever what's recorded changes (a villager added or removed, a bed set): saves the setup. */
+    public Runnable onChange;
+    /** The setup came from a save (rejoining), rather than being done by hand this session. */
+    public boolean restored;
+
     // ---- optional bed, used at night ----
     public BlockPos bedPos;
     public BlockHitResult bedHit;
@@ -98,6 +108,7 @@ public final class Calibration {
 
     public void reset() {
         stations.clear();
+        restored = false;
         adding = false;
         clearCurrent();
         bedPos = null;
@@ -134,6 +145,137 @@ public final class Calibration {
         villagerUuid = st.villagerUuid;
         breakFace = st.breakFace;
         breakSlot = st.breakSlot;
+    }
+
+    /** The lectern spot of station i. */
+    public BlockPos stationLectern(int i) {
+        return stations.get(i).lecternPos;
+    }
+
+    /** The calibrated villager of station i, found by its UUID near its lectern; null if it isn't loaded or is gone. */
+    public Entity findVillager(Minecraft mc, int i) {
+        if (mc.level == null) {
+            return null;
+        }
+        Station st = stations.get(i);
+        Entity known = st.villagerId < 0 ? null : mc.level.getEntity(st.villagerId);
+        if (known != null && known.getUUID().equals(st.villagerUuid)) {
+            return known;
+        }
+        BlockPos l = st.lecternPos;
+        AABB box = new AABB(l.getX() - 12, l.getY() - 6, l.getZ() - 12, l.getX() + 13, l.getY() + 7, l.getZ() + 13);
+        for (Entity e : mc.level.getEntitiesOfClass(Entity.class, box)) {
+            if (e.getUUID().equals(st.villagerUuid)) {
+                stations.set(i, new Station(st.lecternPos, st.placeHit, st.lecternSlot, e.getId(), st.villagerUuid, st.breakFace, st.breakSlot));
+                if (st.villagerUuid.equals(villagerUuid)) {
+                    villagerId = e.getId();
+                }
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /** Forgets villager i (counted from 0); the others are kept. */
+    public boolean removeStation(int i) {
+        if (i < 0 || i >= stations.size() || isActive()) {
+            return false;
+        }
+        stations.remove(i);
+        if (stations.isEmpty()) {
+            BlockPos keepBedPos = bedPos;
+            BlockHitResult keepBedHit = bedHit;
+            reset();
+            bedPos = keepBedPos;
+            bedHit = keepBedHit;
+        } else {
+            select(0);
+        }
+        changed();
+        return true;
+    }
+
+    private void changed() {
+        if (onChange != null) {
+            onChange.run();
+        }
+    }
+
+    // ---- saving and restoring (SetupMemory)
+
+    private static dev.villagerreroller.logic.Setups.Click click(BlockHitResult h) {
+        dev.villagerreroller.logic.Setups.Click c = new dev.villagerreroller.logic.Setups.Click();
+        c.x = h.getBlockPos().getX();
+        c.y = h.getBlockPos().getY();
+        c.z = h.getBlockPos().getZ();
+        c.hx = h.getLocation().x;
+        c.hy = h.getLocation().y;
+        c.hz = h.getLocation().z;
+        c.face = h.getDirection().name();
+        c.inside = h.isInside();
+        return c;
+    }
+
+    private static BlockHitResult hit(dev.villagerreroller.logic.Setups.Click c) {
+        return new BlockHitResult(new Vec3(c.hx, c.hy, c.hz), Direction.valueOf(c.face), new BlockPos(c.x, c.y, c.z), c.inside);
+    }
+
+    /** What's recorded, ready to save; null if nothing is calibrated. */
+    public dev.villagerreroller.logic.Setups.Setup export() {
+        if (stations.isEmpty()) {
+            return null;
+        }
+        dev.villagerreroller.logic.Setups.Setup s = new dev.villagerreroller.logic.Setups.Setup();
+        s.saved = System.currentTimeMillis();
+        s.standX = standX;
+        s.standZ = standZ;
+        for (Station st : stations) {
+            dev.villagerreroller.logic.Setups.Spot sp = new dev.villagerreroller.logic.Setups.Spot();
+            sp.x = st.lecternPos.getX();
+            sp.y = st.lecternPos.getY();
+            sp.z = st.lecternPos.getZ();
+            sp.place = click(st.placeHit);
+            sp.lecternSlot = st.lecternSlot;
+            sp.villager = st.villagerUuid.toString();
+            sp.breakFace = st.breakFace.name();
+            sp.breakSlot = st.breakSlot;
+            s.spots.add(sp);
+        }
+        if (hasBed()) {
+            s.bed = click(bedHit);
+        }
+        return s;
+    }
+
+    /** Loads a saved setup (replacing what's recorded). Returns how many villagers it has; broken entries are skipped. */
+    public int restore(dev.villagerreroller.logic.Setups.Setup s) {
+        reset();
+        for (dev.villagerreroller.logic.Setups.Spot sp : s.spots) {
+            try {
+                stations.add(new Station(new BlockPos(sp.x, sp.y, sp.z), hit(sp.place), Math.max(0, Math.min(8, sp.lecternSlot)), -1,
+                        UUID.fromString(sp.villager), Direction.valueOf(sp.breakFace), Math.max(0, Math.min(8, sp.breakSlot))));
+            } catch (RuntimeException ignored) {
+                // a hand-edited or damaged entry: leave it out
+            }
+        }
+        if (s.bed != null) {
+            try {
+                bedHit = hit(s.bed);
+                bedPos = bedHit.getBlockPos();
+            } catch (RuntimeException e) {
+                bedHit = null;
+                bedPos = null;
+            }
+        }
+        if (stations.isEmpty()) {
+            return 0;
+        }
+        standX = s.standX;
+        standZ = s.standZ;
+        select(0);
+        step = Step.DONE;
+        restored = true;
+        return stations.size();
     }
 
     /** Calibrate one more villager, keeping the ones already done. */
@@ -236,6 +378,7 @@ public final class Calibration {
             bedHit = hit;
             awaitingBed = false;
             Msg.ok(Minecraft.getInstance(), "Bed recorded. At night I'll sleep there, then walk you back to your spot.");
+            changed();
             return true;
         }
         if (step != Step.WAIT_PLACE) {
@@ -313,6 +456,11 @@ public final class Calibration {
                 if (mc.level.getBlockState(lecternPos).getBlock() != Blocks.LECTERN) {
                     step = Step.DONE;
                     stations.add(new Station(lecternPos, placeHit, lecternSlot, villagerId, villagerUuid, breakFace, breakSlot));
+                    LocalPlayer p = mc.player;
+                    standX = p.getX();
+                    standZ = p.getZ();
+                    restored = false;
+                    changed();
                     if (adding) {
                         adding = false;
                         select(0);
