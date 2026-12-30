@@ -146,6 +146,7 @@ public final class RerollController {
     // ------------------------------------------------------------------ start / stop
 
     public boolean start(Minecraft mc) {
+        stats.hideBanner();
         RerollerConfig cfg = configSupplier.get();
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null) {
@@ -230,10 +231,12 @@ public final class RerollController {
         String stats = " (" + rerolls + " rerolls in " + secs + "s)";
         if (success) {
             Msg.ok(mc, reason + stats);
-            Sounds.found(mc);
+            Sounds.foundAlert(mc);
         } else {
             Msg.warn(mc, "Stopped: " + reason + stats);
             Sounds.stopped(mc);
+            String why = reason.length() > 60 ? reason.substring(0, 57) + "..." : reason;
+            this.stats.banner("Rerolling stopped", Character.toUpperCase(why.charAt(0)) + why.substring(1), 0xFFFF8080);
         }
     }
 
@@ -603,6 +606,8 @@ public final class RerollController {
 
     /** A wanted book was found (and maybe bought): next villager, or stop with the trade screen open. */
     private void finishFind(Minecraft mc, OfferMatcher.MatchResult m, boolean locked, RerollerConfig cfg) {
+        stats.banner(locked ? "Locked in!" : "Book found!", m.offer().displayName() + " for " + m.offer().price() + " emeralds ("
+                + m.percent() + "%)" + (cal.stationCount() > 1 ? " - villager " + (station + 1) + "/" + cal.stationCount() : ""), 0xFFFFC94A);
         stats.found(shortDescribe(m) + (locked ? " - locked in" : ""));
         dev.villagerreroller.logic.History.Find f = new dev.villagerreroller.logic.History.Find();
         f.time = System.currentTimeMillis();

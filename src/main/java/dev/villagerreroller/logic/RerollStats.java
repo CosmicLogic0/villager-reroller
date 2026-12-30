@@ -78,6 +78,46 @@ public final class RerollStats {
         stopReason = success ? "" : reason;
     }
 
+    // ---- the banner in the middle of the screen
+
+    public static final int BANNER_MS = 7000;
+    private String bannerTitle = "";
+    private String bannerText = "";
+    private int bannerColor = GOLD;
+    private long bannerUntil;
+
+    public synchronized void banner(String title, String text, int color) {
+        bannerTitle = title;
+        bannerText = text;
+        bannerColor = color;
+        bannerUntil = System.currentTimeMillis() + BANNER_MS;
+    }
+
+    public synchronized void hideBanner() {
+        bannerUntil = 0;
+    }
+
+    /** null when no banner is up; else {title, text}. */
+    public synchronized String[] banner(long now) {
+        return now < bannerUntil ? new String[] {bannerTitle, bannerText} : null;
+    }
+
+    public synchronized int bannerColor() {
+        return bannerColor;
+    }
+
+    /** 0..1: how far the banner has faded (for the last half second). */
+    public synchronized float bannerFade(long now) {
+        long left = bannerUntil - now;
+        return left >= 500 ? 0F : Math.max(0F, 1F - left / 500F);
+    }
+
+    /** The lines for the compact panel: just the status and the counts. */
+    public synchronized List<Line> compactLines(long now) {
+        List<Line> all = lines(now);
+        return new ArrayList<>(all.subList(0, Math.min(2, all.size())));
+    }
+
     public synchronized void clear() {
         running = false;
         stopMs = 0;

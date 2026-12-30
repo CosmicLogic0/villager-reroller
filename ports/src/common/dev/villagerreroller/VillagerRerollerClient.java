@@ -87,6 +87,7 @@ public final class VillagerRerollerClient {
         }
         CALIBRATION.tick(mc);
         CONTROLLER.tick(mc);
+        dev.villagerreroller.game.Sounds.tick(mc);
         if (SELFTEST) {
             selftestJoin(mc);
             selftestTick(mc);
@@ -296,6 +297,9 @@ public final class VillagerRerollerClient {
                 CONTROLLER.stats.reroll("Mending - 30 (150%)");
                 CONTROLLER.stats.reroll(null);
                 CONTROLLER.stats.found("Unbreaking III - 12 (100%)");
+                CONTROLLER.stats.banner("Book found!", "Unbreaking III for 12 emeralds (100%)", 0xFFFFC94A);
+                LOGGER.info("VRTEST banner up={} compact lines={}", CONTROLLER.stats.banner(System.currentTimeMillis()) != null,
+                        CONTROLLER.stats.compactLines(System.currentTimeMillis()).size());
                 LOGGER.info("VRTEST panel lines={} visible={}", CONTROLLER.stats.lines(System.currentTimeMillis()).size(),
                         CONTROLLER.stats.visible(System.currentTimeMillis()));
                 config.rules.clear();

@@ -72,6 +72,17 @@ public final class RerollerConfig {
     /** Show the on-screen panel (rerolls, time, last books, found books) while rerolling. */
     public boolean showHud = true;
 
+    /** Where the panel sits: 0 top-left, 1 top-right, 2 bottom-left (above the hotbar), 3 bottom-right. */
+    public int hudCorner = 0;
+    /** Compact panel: only the status and the counts, no book lists. */
+    public boolean hudCompact = false;
+    /** Panel background opacity, in % (20-100). */
+    public int hudOpacity = 70;
+    /** A big banner in the middle of the screen when a book is found (or rerolling stops). */
+    public boolean foundBanner = true;
+    /** Found alert: keep chiming every few seconds (up to 30 s) until you open the menu or move. */
+    public boolean loudAlert = false;
+
     /** The Logic Survival server was put in the Multiplayer list once (on first start) - never again after that. */
     public boolean serverOffered = false;
 
@@ -96,6 +107,11 @@ public final class RerollerConfig {
         keepGoingWhenPaused = d.keepGoingWhenPaused;
         maxEmeralds = d.maxEmeralds;
         lockIn = d.lockIn;
+        hudCorner = d.hudCorner;
+        hudCompact = d.hudCompact;
+        hudOpacity = d.hudOpacity;
+        foundBanner = d.foundBanner;
+        loudAlert = d.loudAlert;
     }
 
     public Profile profile(String name) {
@@ -157,6 +173,8 @@ public final class RerollerConfig {
         actionDelayTicks = clamp(actionDelayTicks, 1, 40);
         toolReserve = clamp(toolReserve, 1, 200);
         maxEmeralds = clamp(maxEmeralds, 0, 64);
+        hudCorner = clamp(hudCorner, 0, 3);
+        hudOpacity = clamp(hudOpacity, 20, 100);
         claimWaitTicks = clamp(claimWaitTicks, 5, 200);
         claimTimeoutSeconds = clamp(claimTimeoutSeconds, 10, 600);
         if (profiles == null) {

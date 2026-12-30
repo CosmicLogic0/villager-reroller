@@ -1036,6 +1036,21 @@ public final class RerollerScreen extends Screen {
                 tip("Sounds: " + (cfg.sounds ? "ON" : "OFF"), "A chime when rerolling starts, a low note when it", "stops, and a fanfare when your book is found.")));
         rows.add(() -> settingToggle(g, mx, my, yy[0], right, "On-screen panel", cfg.showHud, b -> cfg.showHud = !cfg.showHud,
                 tip("On-screen panel: " + (cfg.showHud ? "ON" : "OFF"), "The box in the top-left while rerolling: rerolls,", "time, found books and the last books seen.")));
+        rows.add(() -> {
+            String[] corners = {"Top left", "Top right", "Bottom left", "Bottom right"};
+            List<Component> ct = tip("Panel position", "Which corner of the screen the panel sits in.", "Click: next corner. Right-click: back.");
+            settingTitle(g, mx, my, yy[0], right, "Panel position", null, ct);
+            button(g, mx, my, right - 84, yy[0] + 1, 80, 18, corners[Math.max(0, Math.min(3, cfg.hudCorner))], Style.NORMAL, true,
+                    b -> cfg.hudCorner = (cfg.hudCorner + (b == 1 ? 3 : 1)) % 4, ct);
+        });
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Compact panel", cfg.hudCompact, b -> cfg.hudCompact = !cfg.hudCompact,
+                tip("Compact panel: " + (cfg.hudCompact ? "ON" : "OFF"), "Only the status and the counts, without", "the lists of found and last books.")));
+        rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Panel background", cfg.hudOpacity + "%", () -> cfg.hudOpacity,
+                v -> cfg.hudOpacity = v, 20, 100, 10, tip("Panel background", "How see-through the panel's background is.", "100% = solid.")));
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Found banner", cfg.foundBanner, b -> cfg.foundBanner = !cfg.foundBanner,
+                tip("Found banner: " + (cfg.foundBanner ? "ON" : "OFF"), "A banner in the middle of the screen for a few", "seconds when a book is found, locked in, or", "rerolling stops.")));
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Loud found alert", cfg.loudAlert, b -> cfg.loudAlert = !cfg.loudAlert,
+                tip("Loud alert: " + (cfg.loudAlert ? "ON" : "OFF"), "After the fanfare, keep chiming every 3 seconds", "(up to 30 s) until you move or close the trade", "screen. Handy when you're in another window.", "Needs Sounds on.")));
         rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Pause between actions", cfg.actionDelayTicks + "t", () -> cfg.actionDelayTicks,
                 v -> cfg.actionDelayTicks = v, 1, 40, 1, tip("Pause between actions", "Ticks (1/20 s) between breaking, placing and", "talking. Raise it on a laggy server; 2 is the default.")));
         rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Give the villager", cfg.claimWaitTicks + "t", () -> cfg.claimWaitTicks,

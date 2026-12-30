@@ -2,6 +2,8 @@ package dev.villagerreroller.gui;
 
 import dev.villagerreroller.VillagerRerollerClient;
 import dev.villagerreroller.logic.RerollStats;
+import dev.villagerreroller.logic.RerollerConfig;
+import dev.villagerreroller.port.V;
 import dev.villagerreroller.port.G;
 import net.minecraft.client.Minecraft;
 
@@ -20,22 +22,49 @@ public final class RerollHud {
             Minecraft mc = Minecraft.getInstance();
             RerollStats st = VillagerRerollerClient.CONTROLLER.stats;
             long now = System.currentTimeMillis();
-            if (mc.player == null || mc.options.hideGui || !VillagerRerollerClient.config.showHud || !st.visible(now)) {
+            RerollerConfig cfg = VillagerRerollerClient.config;
+            if (mc.player == null || mc.options.hideGui) {
                 return;
             }
-            List<RerollStats.Line> lines = st.lines(now);
-            int w = 0;
-            for (RerollStats.Line l : lines) {
-                w = Math.max(w, mc.font.width(l.text));
+            int sw = V.guiWidth(mc);
+            int sh = V.guiHeight(mc);
+            if (cfg.showHud && st.visible(now)) {
+                List<RerollStats.Line> lines = cfg.hudCompact ? st.compactLines(now) : st.lines(now);
+                int w = 0;
+                for (RerollStats.Line l : lines) {
+                    w = Math.max(w, mc.font.width(l.text));
+                }
+                int pw = w + 10;
+                int h = lines.size() * 10 + 6;
+                boolean right = cfg.hudCorner == 1 || cfg.hudCorner == 3;
+                boolean bottom = cfg.hudCorner >= 2;
+                int x = right ? sw - pw - 4 : 4;
+                int y = bottom ? sh - h - (right ? 4 : 52) : 4;   // bottom-left sits above the chat line / hotbar
+                int alpha = Math.max(20, Math.min(100, cfg.hudOpacity)) * 255 / 100;
+                g.fill(x, y, x + pw, y + h, (alpha << 24) | 0x101418);
+                g.fill(right ? x + pw - 2 : x, y, right ? x + pw : x + 2, y + h, 0xFFFFC94A);
+                for (int i = 0; i < lines.size(); i++) {
+                    RerollStats.Line l = lines.get(i);
+                    g.text(mc.font, l.text, x + 6, y + 4 + i * 10, l.color, true);
+                }
             }
-            int x = 4;
-            int y = 4;
-            int h = lines.size() * 10 + 6;
-            g.fill(x, y, x + w + 10, y + h, 0xB0101418);
-            g.fill(x, y, x + 2, y + h, 0xFFFFC94A);
-            for (int i = 0; i < lines.size(); i++) {
-                RerollStats.Line l = lines.get(i);
-                g.text(mc.font, l.text, x + 6, y + 4 + i * 10, l.color, true);
+            String[] banner = cfg.foundBanner ? st.banner(now) : null;
+            if (banner != null) {
+                float fade = st.bannerFade(now);
+                int a = (int) (230 * (1F - fade));
+                if (a > 8) {
+                    int tw = mc.font.width(banner[0]);
+                    int bw = Math.max(tw * 2, mc.font.width(banner[1])) + 24;
+                    int bx = (sw - bw) / 2;
+                    int by = sh / 4 - 20;
+                    int ta = Math.max(8, a) << 24;
+                    g.fill(bx, by, bx + bw, by + 38, ta | 0x101418);
+                    g.fill(bx, by, bx + bw, by + 2, ta | (st.bannerColor() & 0xFFFFFF));
+                    g.fill(bx, by + 36, bx + bw, by + 38, ta | (st.bannerColor() & 0xFFFFFF));
+                    // the title twice as big would need a pose scale; draw it bold-ish with a shadow instead
+                    g.text(mc.font, banner[0], (sw - tw) / 2, by + 8, ta | (st.bannerColor() & 0xFFFFFF), true);
+                    g.text(mc.font, banner[1], (sw - mc.font.width(banner[1])) / 2, by + 22, ta | 0xFFFFFF, true);
+                }
             }
         } catch (RuntimeException e) {
             // the panel must never break the game's HUD

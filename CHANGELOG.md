@@ -1,3 +1,10 @@
+## 1.6.0 - Alerts & panel
+- **Found banner**: when a book is found or locked in, a banner shows in the middle of the screen with the enchant, its price and (in a trading hall) which villager it was. If rerolling stops for any other reason, a red banner says why.
+- **Loud found alert** (Settings, off by default): after the fanfare it keeps chiming every few seconds until you move or close the trade screen - handy when you've tabbed out. Up to 30 seconds.
+- **Panel position**: put the on-screen panel in any corner (top left, top right, bottom left, bottom right).
+- **Compact panel**: only the status and counts, without the book lists.
+- **Panel background**: choose how see-through it is (20-100%).
+
 ## 1.5.0 - History & stats
 - **History page** (the **History** button in the menu): every book the mod finds is saved - date, enchant, price (and % of the cheapest possible), how many rerolls and how long it took, which villager, and whether it was locked in. Hover a row for the details.
 - **Lifetime stats**: books found, total rerolls, runs and time spent rerolling, average rerolls per book, your most-found enchant, your luckiest find and your longest hunt.

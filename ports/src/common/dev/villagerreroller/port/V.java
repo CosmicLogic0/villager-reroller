@@ -154,6 +154,23 @@ public final class V {
         //#endif
     }
 
+    /** The screen size in GUI pixels (what the HUD draws in). */
+    public static int guiWidth(Minecraft mc) {
+        //#if MC >= 1.15
+        return mc.getWindow().getGuiScaledWidth();
+        //#else
+        return mc.window.getGuiScaledWidth();
+        //#endif
+    }
+
+    public static int guiHeight(Minecraft mc) {
+        //#if MC >= 1.15
+        return mc.getWindow().getGuiScaledHeight();
+        //#else
+        return mc.window.getGuiScaledHeight();
+        //#endif
+    }
+
     /** The block the entity stands in. */
     public static net.minecraft.core.BlockPos feet(Entity e) {
         //#if MC >= 1.16
@@ -248,7 +265,7 @@ public final class V {
 
     // ------------------------------------------------------------------ sounds
 
-    public enum Sound { START, STOP, FOUND, CLICK }
+    public enum Sound { START, STOP, FOUND, CLICK, CHIME }
 
     public static void play(Minecraft mc, Sound s) {
         try {
@@ -266,6 +283,13 @@ public final class V {
                     i = SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.7F);
                     //#else
                     i = SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, 0.7F);
+                    //#endif
+                    break;
+                case CHIME:
+                    //#if MC >= 1.19.3
+                    i = SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 1.0F, 0.9F);
+                    //#else
+                    i = SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, 1.0F, 0.9F);
                     //#endif
                     break;
                 case FOUND:
