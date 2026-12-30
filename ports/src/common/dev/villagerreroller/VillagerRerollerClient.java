@@ -148,6 +148,13 @@ public final class VillagerRerollerClient {
                             CALIBRATION.beginAnother(Minecraft.getInstance());
                             return 1;
                         }))
+                .then(LiteralArgumentBuilder.<S>literal("toolguard")
+                        .executes(ctx -> {
+                            config.protectTools = !config.protectTools;
+                            ConfigIO.save(config);
+                            Msg.info(Minecraft.getInstance(), "Tool guard " + (config.protectTools ? "on: the breaking tool is never used up." : "off."));
+                            return 1;
+                        }))
                 .then(LiteralArgumentBuilder.<S>literal("hud")
                         .executes(ctx -> {
                             config.showHud = !config.showHud;
@@ -212,6 +219,11 @@ public final class VillagerRerollerClient {
                 RerollerScreen.expandForTest(dev.villagerreroller.logic.EnchantGroups.Group.UNIVERSAL,
                         dev.villagerreroller.logic.EnchantGroups.Group.MELEE);
                 LOGGER.info("VRTEST menu shot");
+            } else if (selftestTicks == 120) {
+                RerollerScreen.settingsForTest(true);   // draw the Settings page for a while
+            } else if (selftestTicks == 180) {
+                RerollerScreen.settingsForTest(false);
+                LOGGER.info("VRTEST settings page drawn");
             } else if (selftestTicks == 200) {
                 boolean open = V.screen(mc) instanceof RerollerScreen;
                 int enchants = dev.villagerreroller.game.EnchantCatalog.tradeable(mc).size();
@@ -231,6 +243,8 @@ public final class VillagerRerollerClient {
                 dev.villagerreroller.game.GameActions.releaseMovement(mc);
                 float prog = dev.villagerreroller.game.GameActions.destroyProgress(mc, mc.player, V.feet(mc.player).below());
                 LOGGER.info("VRTEST break progress/tick={}", prog);
+                LOGGER.info("VRTEST toolguard slot={} full={}", dev.villagerreroller.game.GameActions.safeToolSlot(mc.player, 0, 10),
+                        dev.villagerreroller.game.GameActions.inventoryFull(mc.player));
                 V.setScreen(mc, null);
             } else if (selftestTicks == 210) {
                 CALIBRATION.begin(mc);

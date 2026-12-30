@@ -120,6 +120,11 @@ public final class RerollerScreen extends VrScreen {
     // panel geometry, set by layout()
     private int px, py, pw, ph, ix, iw, toolbarY, filterY, listTop, listBottom;
 
+    /** CI only: show the Settings page. */
+    public static void settingsForTest(boolean open) {
+        settingsOpen = open;
+    }
+
     /** CI screenshots only. */
     public static void expandForTest(EnchantGroups.Group... groups) {
         EXPANDED.addAll(Arrays.asList(groups));
@@ -201,9 +206,15 @@ public final class RerollerScreen extends VrScreen {
         drawHeader(g, mouseX, mouseY);
         drawToolbar(g, mouseX, mouseY, cfg);
         List<EnchantCatalog.Entry> shown = shownEntries(cfg);
-        drawFilterRow(g, mouseX, mouseY, cfg, shown);
-        drawList(g, mouseX, mouseY, cfg, shown);
-        drawFooter(g, mouseX, mouseY, cfg);
+        searchBox.visible = !settingsOpen;
+        if (settingsOpen) {
+            drawSettingsTop(g, mouseX, mouseY);
+            drawSettings(g, mouseX, mouseY, cfg);
+        } else {
+            drawFilterRow(g, mouseX, mouseY, cfg, shown);
+            drawList(g, mouseX, mouseY, cfg, shown);
+            drawFooter(g, mouseX, mouseY, cfg);
+        }
 
         for (int i = zones.size() - 1; i >= 0; i--) {
             Zone z = zones.get(i);
@@ -285,8 +296,10 @@ public final class RerollerScreen extends VrScreen {
                         "When on: sleep in your bed (or wait for morning),", "then walk back to your spot and carry on."));
         x += bw + 6;
 
-        toggle(g, mx, my, x, y, bw, "Sounds", cfg.sounds, true, b -> cfg.sounds = !cfg.sounds,
-                tip("Sounds: " + (cfg.sounds ? "ON" : "OFF"), "A chime when rerolling starts, a low note when it", "stops, and a fanfare when your book is found."));
+        toggle(g, mx, my, x, y, bw, "Settings", settingsOpen, true, b -> {
+            settingsOpen = !settingsOpen;
+            scroll = 0;
+        }, tip("Settings", "Tool guard, emerald cap, alt-tab, night,", "sounds, panel and timing options."));
         x += bw + 6;
 
         toggle(g, mx, my, x, y, bw, "Server", serverInList, true, b -> {
@@ -660,6 +673,110 @@ public final class RerollerScreen extends VrScreen {
                 : rule.mode == EnchantRule.Mode.AVOID ? "Avoided: villagers offering it are skipped." : "Ignored.";
         out.add(V.text(modeLine, ChatFormatting.DARK_GRAY));
         return out;
+    }
+
+    // ------------------------------------------------------------------ settings page
+
+    /** Settings page open instead of the enchant list (the Settings button in the toolbar). */
+    private static boolean settingsOpen;
+
+    private interface IntGet {
+        int get();
+    }
+
+    private interface IntSet {
+        void set(int v);
+    }
+
+    /** One row: a title on the left, its control on the right. */
+    private void settingTitle(G g, int mx, int my, int y, int right, String title, String value, List<Component> tooltip) {
+        boolean hover = mx >= ix && mx < right && my >= y && my < y + ROW_H - 1;
+        if (hover) {
+            g.fill(ix, y, right, y + ROW_H - 1, ROW_HOVER);
+        }
+        g.text(this.font, title, ix + 6, y + 6, TEXT, false);
+        if (value != null) {
+            g.text(this.font, value, ix + 6 + this.font.width(title) + 8, y + 6, MUTED, false);
+        }
+        zones.add(new Zone(ix, y, right, y + ROW_H - 1, null, tooltip));
+    }
+
+    private void settingToggle(G g, int mx, int my, int y, int right, String title, boolean on, Click click, List<Component> tooltip) {
+        settingTitle(g, mx, my, y, right, title, null, tooltip);
+        toggle(g, mx, my, right - 64, y + 1, 60, on ? "On" : "Off", on, true, click, tooltip);
+    }
+
+    private void settingNumber(G g, int mx, int my, int y, int right, String title, String shown, IntGet get, IntSet set,
+                               int lo, int hi, int step, List<Component> tooltip) {
+        settingTitle(g, mx, my, y, right, title, null, tooltip);
+        int v = get.get();
+        button(g, mx, my, right - 64, y + 1, 18, 18, "-", Style.NORMAL, v > lo,
+                b -> set.set(Math.max(lo, get.get() - (b == 1 ? step * 5 : step))), tooltip);
+        String s = fit(shown, 40);
+        g.text(this.font, s, right - 64 + 18 + (24 - this.font.width(s)) / 2 + 1, y + 6, v == lo && shown.equals("Off") ? MUTED : GOLD, false);
+        button(g, mx, my, right - 22, y + 1, 18, 18, "+", Style.NORMAL, v < hi,
+                b -> set.set(Math.min(hi, get.get() + (b == 1 ? step * 5 : step))), tooltip);
+    }
+
+    private void drawSettings(G g, int mx, int my, RerollerConfig cfg) {
+        int right = ix + iw - 8;
+        List<Runnable> rows = new ArrayList<>();
+        final int[] yy = new int[1];
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Tool guard", cfg.protectTools, b -> cfg.protectTools = !cfg.protectTools,
+                tip("Tool guard: " + (cfg.protectTools ? "ON" : "OFF"), "Never use up the tool that breaks the lectern.",
+                        "When it's almost broken, switch to another copy of", "the same tool in your hotbar, or stop with a message.")));
+        rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Tool guard: keep at least", cfg.toolReserve + "", () -> cfg.toolReserve,
+                v -> cfg.toolReserve = v, 1, 200, 5, tip("Uses left to keep", "Tool guard steps in when the tool has this many", "uses left or fewer. Right-click: bigger steps.")));
+        rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Never pay more than", cfg.maxEmeralds == 0 ? "Off" : cfg.maxEmeralds + "", () -> cfg.maxEmeralds,
+                v -> cfg.maxEmeralds = v, 0, 64, 1, tip("Emerald cap: " + (cfg.maxEmeralds == 0 ? "off" : cfg.maxEmeralds + " emeralds"),
+                        "A book is only accepted if it costs this many", "emeralds or less, whatever its % limit says.", "Off = only the % limits count. Right-click: steps of 5.")));
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Keep going when paused", cfg.keepGoingWhenPaused,
+                b -> cfg.keepGoingWhenPaused = !cfg.keepGoingWhenPaused,
+                tip("Alt-tab friendly: " + (cfg.keepGoingWhenPaused ? "ON" : "OFF"), "The pause menu opens when you alt-tab. When on,",
+                        "rerolling keeps going behind it on a server, and", "waits with the paused game in single-player.", "When off, the pause menu stops rerolling.")));
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Night handling", cfg.handleNight, b -> cfg.handleNight = !cfg.handleNight,
+                tip("Night handling: " + (cfg.handleNight ? "ON" : "OFF"), "Villagers sleep instead of taking jobs at night.",
+                        "When on: sleep in your bed (or wait for morning),", "then walk back to your spot and carry on.")));
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Sounds", cfg.sounds, b -> cfg.sounds = !cfg.sounds,
+                tip("Sounds: " + (cfg.sounds ? "ON" : "OFF"), "A chime when rerolling starts, a low note when it", "stops, and a fanfare when your book is found.")));
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "On-screen panel", cfg.showHud, b -> cfg.showHud = !cfg.showHud,
+                tip("On-screen panel: " + (cfg.showHud ? "ON" : "OFF"), "The box in the top-left while rerolling: rerolls,", "time, found books and the last books seen.")));
+        rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Pause between actions", cfg.actionDelayTicks + "t", () -> cfg.actionDelayTicks,
+                v -> cfg.actionDelayTicks = v, 1, 40, 1, tip("Pause between actions", "Ticks (1/20 s) between breaking, placing and", "talking. Raise it on a laggy server; 2 is the default.")));
+        rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Give the villager", cfg.claimWaitTicks + "t", () -> cfg.claimWaitTicks,
+                v -> cfg.claimWaitTicks = v, 5, 200, 5, tip("Time to take the job", "Ticks to wait after placing the lectern before", "opening the trades. 20 (1 second) is the default.")));
+        rows.add(() -> settingNumber(g, mx, my, yy[0], right, "Give up on a villager after", cfg.claimTimeoutSeconds + "s", () -> cfg.claimTimeoutSeconds,
+                v -> cfg.claimTimeoutSeconds = v, 10, 600, 10, tip("Job timeout", "If the villager still hasn't taken the job after", "this long, the lectern is broken and placed again.")));
+        rows.add(() -> {
+            settingTitle(g, mx, my, yy[0], right, "Reset settings", null, tip("Reset settings", "Puts everything on this page back to its default.", "Your enchant choices are kept."));
+            button(g, mx, my, right - 64, yy[0] + 1, 60, 18, "Reset", Style.DANGER, true, b -> cfg.resetSettings(),
+                    tip("Reset settings", "Puts everything on this page back to its default.", "Your enchant choices are kept."));
+        });
+
+        int visible = Math.max(1, (listBottom - listTop) / ROW_H);
+        int maxScroll = Math.max(0, rows.size() - visible);
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+        for (int i = scroll; i < Math.min(rows.size(), scroll + visible); i++) {
+            yy[0] = listTop + (i - scroll) * ROW_H;
+            rows.get(i).run();
+        }
+        int tx = ix + iw - 4;
+        g.fill(tx, listTop, tx + 4, listTop + visible * ROW_H, TRACK);
+        if (maxScroll > 0) {
+            int trackH = visible * ROW_H;
+            int thumbH = Math.max(14, trackH * visible / rows.size());
+            int thumbY = listTop + (trackH - thumbH) * scroll / maxScroll;
+            g.fill(tx, thumbY, tx + 4, thumbY + thumbH, THUMB);
+        }
+    }
+
+    private void drawSettingsTop(G g, int mx, int my) {
+        g.text(this.font, "Settings", ix, filterY + 5, GOLD, true);
+        g.text(this.font, "Hover any row for what it does.", ix + this.font.width("Settings") + 10, filterY + 5, MUTED, false);
+        button(g, mx, my, ix + iw - 80, filterY, 80, 18, "Back to list", Style.NORMAL, true, b -> {
+            settingsOpen = false;
+            scroll = 0;
+        }, tip("Back", "Back to the enchant list."));
     }
 
     // ------------------------------------------------------------------ input

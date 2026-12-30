@@ -40,19 +40,24 @@ public final class OfferMatcher {
             if (o.level() < r.requiredLevel(o.maxLevel())) {
                 return new MatchResult(o, Verdict.LEVEL_TOO_LOW, best, percent);
             }
-            if (!PriceCalc.withinPercent(o.price(), best, r.maxPercent)) {
+            if (!PriceCalc.withinPercent(o.price(), best, r.maxPercent) || overCap(o, cfg)) {
                 return new MatchResult(o, Verdict.TOO_EXPENSIVE, best, percent);
             }
             return new MatchResult(o, Verdict.WANTED_MATCH, best, percent);
         }
         if (cfg.acceptAnyNotAvoided) {
             int limit = r != null ? r.maxPercent : EnchantRule.DEFAULT_MAX_PERCENT;
-            if (!PriceCalc.withinPercent(o.price(), best, limit)) {
+            if (!PriceCalc.withinPercent(o.price(), best, limit) || overCap(o, cfg)) {
                 return new MatchResult(o, Verdict.TOO_EXPENSIVE, best, percent);
             }
             return new MatchResult(o, Verdict.ANY_MATCH, best, percent);
         }
         return new MatchResult(o, Verdict.NOT_WANTED, best, percent);
+    }
+
+    /** Over the global emerald cap (Settings: "Never pay more than")? 0 = no cap. */
+    static boolean overCap(BookOffer o, RerollerConfig cfg) {
+        return cfg.maxEmeralds > 0 && o.price() > cfg.maxEmeralds;
     }
 
     /**

@@ -47,6 +47,22 @@ public final class RerollerConfig {
     /** At night villagers go to bed instead of taking jobs: pause, sleep in the calibrated bed, then carry on. */
     public boolean handleNight = true;
 
+    /**
+     * Tool guard: never use up the tool that breaks the lectern. When it has this many uses left or fewer, the mod
+     * switches to another copy of the same tool in your hotbar, or stops with a message.
+     */
+    public boolean protectTools = true;
+    public int toolReserve = 10;
+
+    /**
+     * Keep going behind the pause menu (it opens when you alt-tab). In single-player the game itself is paused, so
+     * the mod waits and carries on when you come back; on a server it keeps rerolling.
+     */
+    public boolean keepGoingWhenPaused = true;
+
+    /** Never pay more than this many emeralds for a book, whatever its % limit says. 0 = no cap. */
+    public int maxEmeralds = 0;
+
     /** Show the on-screen panel (rerolls, time, last books, found books) while rerolling. */
     public boolean showHud = true;
 
@@ -54,6 +70,22 @@ public final class RerollerConfig {
     public boolean serverOffered = false;
 
     public PriceModel priceModel = new PriceModel();
+
+    /** Puts every setting on the Settings page back to its default (enchant choices are kept). */
+    public void resetSettings() {
+        RerollerConfig d = new RerollerConfig();
+        acceptAnyNotAvoided = d.acceptAnyNotAvoided;
+        sounds = d.sounds;
+        actionDelayTicks = d.actionDelayTicks;
+        claimWaitTicks = d.claimWaitTicks;
+        claimTimeoutSeconds = d.claimTimeoutSeconds;
+        handleNight = d.handleNight;
+        showHud = d.showHud;
+        protectTools = d.protectTools;
+        toolReserve = d.toolReserve;
+        keepGoingWhenPaused = d.keepGoingWhenPaused;
+        maxEmeralds = d.maxEmeralds;
+    }
 
     public EnchantRule rule(String id) {
         return rules.computeIfAbsent(id, k -> new EnchantRule());
@@ -89,6 +121,8 @@ public final class RerollerConfig {
             r.minLevel = clamp(r.minLevel, 0, 10);
         }
         actionDelayTicks = clamp(actionDelayTicks, 1, 40);
+        toolReserve = clamp(toolReserve, 1, 200);
+        maxEmeralds = clamp(maxEmeralds, 0, 64);
         claimWaitTicks = clamp(claimWaitTicks, 5, 200);
         claimTimeoutSeconds = clamp(claimTimeoutSeconds, 10, 600);
         if (priceModel == null) {

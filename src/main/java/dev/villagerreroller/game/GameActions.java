@@ -12,6 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -63,6 +64,48 @@ public final class GameActions {
             }
         }
         return n;
+    }
+
+    /** Uses left on a tool before it breaks, or -1 if it can't break. */
+    public static int usesLeft(ItemStack st) {
+        if (st.isEmpty() || !st.isDamageableItem()) {
+            return -1;
+        }
+        return st.getMaxDamage() - st.getDamageValue();
+    }
+
+    /**
+     * Tool guard: the hotbar slot to break with. The given slot if its tool has more than {@code reserve} uses left
+     * (or can't break at all); else another hotbar slot with the same tool and enough uses; else -1.
+     */
+    public static int safeToolSlot(LocalPlayer p, int slot, int reserve) {
+        ItemStack st = hotbarItem(p, slot);
+        int left = usesLeft(st);
+        if (left < 0 || left > reserve) {
+            return slot;
+        }
+        for (int i = 0; i < 9; i++) {
+            ItemStack o = hotbarItem(p, i);
+            if (i != slot && !o.isEmpty() && o.getItem() == st.getItem() && usesLeft(o) > reserve) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** True when no inventory slot (hotbar or backpack) is empty, so a broken lectern can't be picked up. */
+    public static boolean inventoryFull(LocalPlayer p) {
+        for (int i = 0; i < 36; i++) {
+            if (hotbarItem(p, i).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Any inventory slot's stack (0-8 hotbar, 9-35 backpack). */
+    public static ItemStack hotbarItem(LocalPlayer p, int slot) {
+        return p.getInventory().getItem(slot);
     }
 
     public static boolean inBlockReach(LocalPlayer p, Vec3 target) {

@@ -1,3 +1,11 @@
+## 1.2.0 - Safety & Settings
+- **New Settings page** (the **Settings** button in the menu): every option in one place, with a tooltip on each row - tool guard, emerald cap, alt-tab, night handling, sounds, the on-screen panel, and the timing options (pause between actions, time to take the job, job timeout). **Reset** puts them back to the defaults without touching your enchant choices.
+- **Tool guard** (on by default): the mod never uses up the tool that breaks the lectern. When it's almost broken (10 uses left, adjustable), it switches to another copy of the same tool in your hotbar, or stops and tells you. `/vr toolguard` turns it off or on.
+- **Alt-tab friendly**: the pause menu that opens when you alt-tab no longer stops rerolling. On a server it keeps going behind the menu; in single-player it waits with the paused game and carries on when you come back.
+- **Emerald cap**: "Never pay more than N emeralds" on top of the per-enchant % limits.
+- **Full inventory**: if the broken lectern can't be picked up because your inventory is full, the mod now says so instead of "out of lecterns".
+- The Sounds switch moved to the Settings page.
+
 ## 1.1.0
 - **Keeps going when there's no book.** Librarians often offer only paper, bookshelves or glass. That used to stop the mod after a few tries; now it's just another reroll and it carries on until it finds your book.
 - **On-screen panel while rerolling** (top-left): rerolls so far, time spent, which villager it's on, the books it found, and the last few books it saw with their prices. It stays up for a few seconds after stopping. `/vr hud` turns it off or on.

@@ -10,6 +10,7 @@ import dev.villagerreroller.logic.OfferMatcher;
 import dev.villagerreroller.logic.RerollStats;
 import dev.villagerreroller.logic.RerollerConfig;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -88,6 +89,10 @@ public final class RerollController {
     private int rerolls;
     private int sameOfferStreak;
     private int station;
+    /** This run's tool slot: the calibrated one, or a fresh copy of the same tool (tool guard). */
+    private int breakSlot;
+    /** Ticks spent behind the single-player pause menu (the game is frozen, so nothing should time out). */
+    private boolean paused;
     /** What the on-screen panel shows. */
     public final RerollStats stats = new RerollStats();
     private String lastSignature = "";
@@ -163,6 +168,8 @@ public final class RerollController {
         }
         state = first;
         station = 0;
+        breakSlot = cal.breakSlot;
+        paused = false;
         stats.start(cal.stationCount());
 
         running = true;
@@ -239,10 +246,22 @@ public final class RerollController {
             return;
         }
         boolean inBedPhase = state == State.USE_BED || state == State.SLEEPING;
-        if (mc.gui.screen() != null && !(mc.gui.screen() instanceof MerchantScreen) && !inBedPhase) {
+        RerollerConfig cfg0 = configSupplier.get();
+        if (mc.gui.screen() instanceof PauseScreen && cfg0.keepGoingWhenPaused) {
+            if (mc.hasSingleplayerServer()) {
+                // the game is frozen behind the pause menu: wait here, and carry on when you come back
+                if (!paused) {
+                    paused = true;
+                    Msg.bar(mc, "Paused with the game - carries on when you're back");
+                }
+                return;
+            }
+            // on a server the world keeps going: keep rerolling behind the pause menu (alt-tab friendly)
+        } else if (mc.gui.screen() != null && !(mc.gui.screen() instanceof MerchantScreen) && !inBedPhase) {
             stop(mc, "a menu was opened", false);
             return;
         }
+        paused = false;
         if (p.hurtTime > 0 && !inBedPhase) {
             stop(mc, "you took damage", false);
             return;
@@ -302,7 +321,22 @@ public final class RerollController {
             stop(mc, "the lectern is out of reach. Stay near where you calibrated.", false);
             return;
         }
-        GameActions.selectSlot(p, cal.breakSlot);
+        RerollerConfig cfg = configSupplier.get();
+        if (cfg.protectTools) {
+            int safe = GameActions.safeToolSlot(p, breakSlot, cfg.toolReserve);
+            if (safe < 0) {
+                net.minecraft.world.item.ItemStack tool = GameActions.hotbarItem(p, breakSlot);
+                stop(mc, "your " + tool.getHoverName().getString() + " is almost broken (" + GameActions.usesLeft(tool)
+                        + " uses left). Tool guard stopped so it doesn't break: put a fresh one in your hotbar"
+                        + " (or turn tool guard off with /vr toolguard).", false);
+                return;
+            }
+            if (safe != breakSlot) {
+                Msg.info(mc, "Tool guard: that tool is almost broken, switching to the fresh one in hotbar slot " + (safe + 1) + ".");
+                breakSlot = safe;
+            }
+        }
+        GameActions.selectSlot(p, breakSlot);
         lecternsBeforeBreak = GameActions.countHotbar(p, Items.LECTERN);
         breakStarted = false;
         breakStopSent = false;
@@ -323,7 +357,7 @@ public final class RerollController {
             stop(mc, "couldn't break the lectern.", false);
             return;
         }
-        GameActions.selectSlot(p, cal.breakSlot);
+        GameActions.selectSlot(p, breakSlot);
         if (!breakStarted) {
             GameActions.startBreak(mc, pos, cal.breakFace);
             breakStarted = true;
@@ -363,7 +397,12 @@ public final class RerollController {
             return;
         }
         if (stateTicks > PICKUP_TIMEOUT_TICKS) {
-            stop(mc, "out of lecterns: none in your hotbar. Keep a spare or two in the hotbar.", false);
+            if (GameActions.inventoryFull(p)) {
+                stop(mc, "your inventory is full, so the broken lectern couldn't be picked up. Make some room "
+                        + "(and keep a spare lectern in your hotbar).", false);
+            } else {
+                stop(mc, "out of lecterns: none in your hotbar. Keep a spare or two in the hotbar.", false);
+            }
         }
     }
 
@@ -520,6 +559,7 @@ public final class RerollController {
         GameActions.closeScreenAndContainer(mc);
         station++;
         cal.select(station);
+        breakSlot = cal.breakSlot;
         stats.station(station);
         breakRetries = 0;
         placeRetries = 0;
