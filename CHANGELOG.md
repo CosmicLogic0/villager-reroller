@@ -1,3 +1,10 @@
+## 1.3.0 - Profiles
+- **Profiles page** (the **Profiles** button in the menu): save your enchant choices under a name ("Armor", "Tools", "Trading hall #2"...) and switch between them with one click. **Load**, **Save** (overwrite) and **Delete** (click twice) on every profile; the active one is marked, with "(changed)" when you've edited it since.
+- **Presets**: ready-made lists you can start from - Mending & Unbreaking, Tools, Weapons, Armor, Bow & Crossbow, Trident & Mace, Fishing. Curses are always set to Avoid.
+- **Share codes**: **Copy my code** puts a short text like `VR1|mending=W|unbreaking=W3@120|binding_curse=A` on your clipboard to paste in chat or Discord; **Paste a code** loads one someone shared (it works even with other text around it).
+- `/vr profile <name>` loads a saved profile without opening the menu.
+- Night handling moved to the Settings page (it's still on by default).
+
 ## 1.2.0 - Safety & Settings
 - **New Settings page** (the **Settings** button in the menu): every option in one place, with a tooltip on each row - tool guard, emerald cap, alt-tab, night handling, sounds, the on-screen panel, and the timing options (pause between actions, time to take the job, job timeout). **Reset** puts them back to the defaults without touching your enchant choices.
 - **Tool guard** (on by default): the mod never uses up the tool that breaks the lectern. When it's almost broken (10 uses left, adjustable), it switches to another copy of the same tool in your hotbar, or stops and tells you. `/vr toolguard` turns it off or on.

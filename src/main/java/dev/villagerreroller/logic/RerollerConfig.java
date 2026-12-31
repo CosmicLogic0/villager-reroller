@@ -69,6 +69,10 @@ public final class RerollerConfig {
     /** The Logic Survival server was put in the Multiplayer list once (on first start) - never again after that. */
     public boolean serverOffered = false;
 
+    /** Saved enchant lists (the Profiles page) and the one last loaded or saved. */
+    public java.util.List<Profile> profiles = new java.util.ArrayList<>();
+    public String activeProfile = "";
+
     public PriceModel priceModel = new PriceModel();
 
     /** Puts every setting on the Settings page back to its default (enchant choices are kept). */
@@ -85,6 +89,29 @@ public final class RerollerConfig {
         toolReserve = d.toolReserve;
         keepGoingWhenPaused = d.keepGoingWhenPaused;
         maxEmeralds = d.maxEmeralds;
+    }
+
+    public Profile profile(String name) {
+        for (Profile p : profiles) {
+            if (p.name.equalsIgnoreCase(name)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /** Saves the current choices under {@code name} (replacing a profile of that name) and makes it active. */
+    public Profile saveProfile(String name) {
+        name = name.trim();
+        Profile old = profile(name);
+        Profile p = Profile.of(name, this);
+        if (old != null) {
+            profiles.set(profiles.indexOf(old), p);
+        } else {
+            profiles.add(p);
+        }
+        activeProfile = name;
+        return p;
     }
 
     public EnchantRule rule(String id) {
@@ -125,6 +152,19 @@ public final class RerollerConfig {
         maxEmeralds = clamp(maxEmeralds, 0, 64);
         claimWaitTicks = clamp(claimWaitTicks, 5, 200);
         claimTimeoutSeconds = clamp(claimTimeoutSeconds, 10, 600);
+        if (profiles == null) {
+            profiles = new java.util.ArrayList<>();
+        }
+        profiles.removeIf(p -> p == null || p.name == null || p.name.trim().isEmpty());
+        for (Profile p : profiles) {
+            if (p.rules == null) {
+                p.rules = new LinkedHashMap<>();
+            }
+            p.rules.values().removeIf(r -> r == null || r.mode == null);
+        }
+        if (activeProfile == null) {
+            activeProfile = "";
+        }
         if (priceModel == null) {
             priceModel = new PriceModel();
         }
