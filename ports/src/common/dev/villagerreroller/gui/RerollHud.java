@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 import java.util.List;
 
 /**
- * The small panel in the top-left corner while rerolling: rerolls, time, villager, found books and the last few
+ * The small panel in the corner you choose while rerolling: rerolls, time, villager, found books and the last few
  * books. Each loader's entry class calls {@link #draw} from its own HUD event.
  */
 public final class RerollHud {
