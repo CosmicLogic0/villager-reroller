@@ -4,7 +4,7 @@ import dev.villagerreroller.logic.WalkMath;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
 import net.minecraft.world.inventory.MerchantMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
@@ -142,7 +142,7 @@ public final class GameActions {
             return false;
         }
         MerchantMenu menu = ((MerchantScreen) mc.gui.screen()).getMenu();
-        mc.gameMode.handleInventoryMouseClick(menu.containerId, 2, 0, ClickType.QUICK_MOVE, mc.player);
+        mc.gameMode.handleContainerInput(menu.containerId, 2, 0, ContainerInput.QUICK_MOVE, mc.player);
         return true;
     }
 
