@@ -132,14 +132,25 @@ public final class GameActions {
         return true;
     }
 
-    /** Shift-clicks the villager screen's result slot: buys the selected trade once. */
+    /**
+     * Buys the selected trade exactly once: picks the result up and puts it in an empty inventory slot. (A shift-click
+     * would repeat the trade for as long as there are emeralds and books in the payment slots.) False = no empty slot.
+     */
     public static boolean takeTradeResult(Minecraft mc) {
         if (!(V.screen(mc) instanceof MerchantScreen) || mc.gameMode == null || mc.player == null) {
             return false;
         }
         MerchantMenu menu = ((MerchantScreen) V.screen(mc)).getMenu();
-        mc.gameMode.handleInventoryMouseClick(menu.containerId, 2, 0, ClickType.QUICK_MOVE, mc.player);
-        return true;
+        for (int i = 0; i < 36; i++) {
+            if (hotbarItem(mc.player, i).isEmpty()) {
+                // villager screen slots: 0-1 payment, 2 result, 3-29 backpack, 30-38 hotbar
+                int target = i < 9 ? 30 + i : i - 6;
+                mc.gameMode.handleInventoryMouseClick(menu.containerId, 2, 0, ClickType.PICKUP, mc.player);
+                mc.gameMode.handleInventoryMouseClick(menu.containerId, target, 0, ClickType.PICKUP, mc.player);
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean inBlockReach(LocalPlayer p, Vec3 target) {
