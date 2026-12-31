@@ -1076,6 +1076,9 @@ public final class RerollerScreen extends Screen {
             int thumbY = listTop + (trackH - thumbH) * scroll / maxScroll;
             g.fill(tx, thumbY, tx + 4, thumbY + thumbH, THUMB);
         }
+        if (System.currentTimeMillis() < noticeUntil) {
+            g.text(this.font, fit(notice, iw), ix, listBottom + 6, noticeColor, false);
+        }
     }
 
     private static String clipboard() {
@@ -1088,9 +1091,6 @@ public final class RerollerScreen extends Screen {
 
     private static void setClipboard(String s) {
         Minecraft.getInstance().keyboardHandler.setClipboard(s);
-        if (System.currentTimeMillis() < noticeUntil) {
-            g.text(this.font, fit(notice, iw), ix, listBottom + 6, noticeColor, false);
-        }
     }
 
     private void drawSettingsTop(GuiGraphicsExtractor g, int mx, int my) {
