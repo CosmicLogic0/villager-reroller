@@ -70,7 +70,7 @@ public final class Sounds {
         if (--chimeTimer <= 0) {
             chimeTimer = 60;
             chimesLeft--;
-            play(mc, () -> SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, 1.0F, 0.9F));
+            play(mc, () -> SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 1.0F, 0.9F));
         }
     }
 
