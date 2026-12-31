@@ -1,0 +1,69 @@
+name: bedrock
+on:
+  push:
+    branches: [bedrock]
+    paths: ["bedrock/**", ".github/workflows/bedrock.yml"]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the .mcaddon
+        run: bedrock/build.sh
+      - name: Download Bedrock Dedicated Server
+        run: |
+          set -euo pipefail
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+          URL=$(curl -sfL -A "$UA" https://net-secondary.web.minecraft-services.net/api/v1.0/download/links \
+            | jq -r '.result.links[] | select(.downloadType=="serverBedrockLinux") | .downloadUrl')
+          echo "BDS: $URL"
+          curl -sfL -A "$UA" -o bds.zip "$URL"
+          mkdir bds && unzip -q bds.zip -d bds
+      - name: Install the add-on into a test world
+        run: |
+          set -euo pipefail
+          cp -r bedrock/behavior_pack bds/behavior_packs/vr_bp
+          cp -r bedrock/resource_pack bds/resource_packs/vr_rp
+          W="bds/worlds/Bedrock level"; mkdir -p "$W"
+          python3 - "$W" <<'PY'
+          import json, sys
+          w = sys.argv[1]
+          for kind, d in (("behavior", "bedrock/behavior_pack"), ("resource", "bedrock/resource_pack")):
+              h = json.load(open(d + "/manifest.json"))["header"]
+              json.dump([{"pack_id": h["uuid"], "version": h["version"]}], open(f"{w}/world_{kind}_packs.json", "w"))
+          PY
+          sed -i 's/^content-log-console-output-enabled=.*/content-log-console-output-enabled=true/' bds/server.properties || true
+          grep -q content-log-console-output-enabled bds/server.properties || echo "content-log-console-output-enabled=true" >> bds/server.properties
+      - name: Run the server and the self-test
+        run: |
+          set -uo pipefail
+          cd bds
+          mkfifo cmd
+          (tail -f cmd | LD_LIBRARY_PATH=. ./bedrock_server > ../server.log 2>&1) &
+          exec 3>cmd
+          for i in $(seq 1 120); do grep -q "Server started" ../server.log && break; sleep 1; done
+          sleep 5
+          echo "vr:selftest" >&3
+          sleep 20
+          echo "stop" >&3
+          sleep 8
+          cd ..
+          cat server.log
+          ok=1
+          grep -q "Server started" server.log || { echo "::error::the server didn't start"; ok=0; }
+          grep -q "VRBTEST loaded" server.log || { echo "::error::the add-on's script didn't load"; ok=0; }
+          grep -q "VRBTEST reroll broke=true took=true placed=true same=true perm=true" server.log \
+            || { echo "::error::lectern swap failed: $(grep -m1 'VRBTEST reroll' server.log)"; ok=0; }
+          if grep -iE "(\[Scripting\]|\[Item\]|\[Recipes\]|\[Json\]|\[Manifest\]|\[Commands\]).*(error|fail)" server.log | grep -v VRBTEST; then
+            echo "::error::the content log has errors (above)"; ok=0
+          fi
+          [ $ok = 1 ] && echo "::notice::PASS: Bedrock add-on loads and the lectern swap works on $(grep -m1 -o 'Version: [0-9.]*' server.log)"
+          [ $ok = 1 ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bedrock-addon
+          path: |
+            bedrock/dist/*.mcaddon
+            server.log
