@@ -38,17 +38,35 @@ jobs:
       - name: Run the server and the self-test
         run: |
           set -uo pipefail
-          cd bds
-          mkfifo cmd
-          (tail -f cmd | LD_LIBRARY_PATH=. ./bedrock_server > ../server.log 2>&1) &
-          exec 3>cmd
-          for i in $(seq 1 120); do grep -q "Server started" ../server.log && break; sleep 1; done
-          sleep 5
-          echo "vr:selftest" >&3
-          sleep 20
-          echo "stop" >&3
-          sleep 8
-          cd ..
+          cat > run_bds.py <<'PY'
+          import subprocess, threading, time, sys
+          p = subprocess.Popen(["./bedrock_server"], cwd="bds", env={"LD_LIBRARY_PATH": "."}, stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+          log = open("server.log", "w")
+          lines = []
+          def pump():
+              for line in p.stdout:
+                  log.write(line); log.flush(); lines.append(line)
+          threading.Thread(target=pump, daemon=True).start()
+          def wait_for(text, secs):
+              end = time.time() + secs
+              while time.time() < end:
+                  if any(text in l for l in lines): return True
+                  time.sleep(0.5)
+              return False
+          def send(cmd):
+              p.stdin.write(cmd + "\n"); p.stdin.flush()
+          if not wait_for("Server started", 120): print("server did not start")
+          time.sleep(3)
+          send("vr:selftest")
+          if not wait_for("VRBTEST reroll", 30):
+              send("/vr:selftest")
+              wait_for("VRBTEST reroll", 30)
+          send("stop")
+          try: p.wait(30)
+          except Exception: p.kill()
+          PY
+          python3 run_bds.py
           cat server.log
           ok=1
           grep -q "Server started" server.log || { echo "::error::the server didn't start"; ok=0; }
