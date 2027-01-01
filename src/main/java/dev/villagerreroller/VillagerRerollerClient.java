@@ -139,6 +139,13 @@ public final class VillagerRerollerClient implements ClientModInitializer {
                                             Msg.ok(mc, "Loaded profile \"" + prof.name + "\".");
                                             return 1;
                                         })))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("lockin")
+                                .executes(ctx -> {
+                                    config.lockIn = !config.lockIn;
+                                    ConfigIO.save(config);
+                                    Msg.info(Minecraft.getInstance(), "Lock in " + (config.lockIn ? "on: found books are bought right away (needs emeralds + a book)." : "off: found books are left for you to buy."));
+                                    return 1;
+                                }))
                         .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("toolguard")
                                 .executes(ctx -> {
                                     config.protectTools = !config.protectTools;
@@ -246,6 +253,8 @@ public final class VillagerRerollerClient implements ClientModInitializer {
                 dev.villagerreroller.game.GameActions.releaseMovement(mc);
                 float prog = dev.villagerreroller.game.GameActions.destroyProgress(mc, mc.player, mc.player.blockPosition().below());
                 LOGGER.info("VRTEST break progress/tick={}", prog);
+                LOGGER.info("VRTEST trade helpers ok={}", !dev.villagerreroller.game.GameActions.selectTrade(mc, 0)
+                        && dev.villagerreroller.game.GameActions.countInventory(mc.player, net.minecraft.world.item.Items.EMERALD) == 0);
                 LOGGER.info("VRTEST toolguard slot={} full={}", dev.villagerreroller.game.GameActions.safeToolSlot(mc.player, 0, 10),
                         dev.villagerreroller.game.GameActions.inventoryFull(mc.player));
                 mc.gui.setScreen(null);

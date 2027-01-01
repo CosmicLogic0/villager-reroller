@@ -28,7 +28,7 @@ public final class VillagerReader {
      * @param books     every enchanted-book-for-emeralds trade found
      * @param signature a stable string describing all trades, used to notice when nothing re-rolled
      */
-    public record Scan(List<BookOffer> books, String signature) {
+    public record Scan(List<BookOffer> books, String signature, boolean traded) {
     }
 
     /** @return null while no villager screen is open or its trades haven't arrived yet. */
@@ -44,7 +44,13 @@ public final class VillagerReader {
 
         List<BookOffer> books = new ArrayList<>();
         List<String> sig = new ArrayList<>();
-        for (MerchantOffer offer : offers) {
+        // a villager that has been traded with (it has XP) keeps its trades forever: no rerolling it
+        boolean traded = screen.getMenu().getTraderXp() > 0;
+        for (int ti = 0; ti < offers.size(); ti++) {
+            MerchantOffer offer = offers.get(ti);
+            if (offer.getUses() > 0) {
+                traded = true;
+            }
             ItemStack result = offer.getResult();
             ItemStack costA = offer.getCostA();
             sig.add(result.getItem() + "x" + result.getCount() + "<-" + costA.getItem() + "x" + costA.getCount());
@@ -65,11 +71,11 @@ public final class VillagerReader {
                         level,
                         holder.value().getMaxLevel(),
                         holder.is(EnchantmentTags.DOUBLE_TRADE_PRICE),
-                        costA.getCount()));
+                        costA.getCount(), ti));
                 sig.add(holder.getRegisteredName() + ":" + level);
             }
         }
         Collections.sort(sig);
-        return new Scan(books, String.join("|", sig));
+        return new Scan(books, String.join("|", sig), traded);
     }
 }

@@ -41,7 +41,8 @@ public final class RerollController {
 
     private enum State {
         BREAK_PREP, BREAKING, PICKUP, PLACE_PREP, PLACE, PLACE_CONFIRM, CLAIM_WAIT, INTERACT, WAIT_SCREEN,
-        NIGHT_WAIT, WALK_TO_BED, USE_BED, SLEEPING, WALK_BACK
+        NIGHT_WAIT, WALK_TO_BED, USE_BED, SLEEPING, WALK_BACK,
+        LOCK_SELECT, LOCK_TAKE, LOCK_CHECK
     }
 
     private static final int BREAK_TIMEOUT_TICKS = 20 * 15;
@@ -85,10 +86,16 @@ public final class RerollController {
 
     private int placeRetries;
     private long claimStartTick;
+    /** The first look at a villager whose lectern was already there: no trade screen soon = just reroll it. */
+    private boolean firstLook;
     private int claimFails;
     private int rerolls;
     private int sameOfferStreak;
     private int station;
+    /** The book being bought (lock in), and the inventory counts before buying it. */
+    private OfferMatcher.MatchResult lockMatch;
+    private int booksBefore;
+    private int lockTries;
     /** This run's tool slot: the calibrated one, or a fresh copy of the same tool (tool guard). */
     private int breakSlot;
     /** Ticks spent behind the single-player pause menu (the game is frozen, so nothing should time out). */
@@ -191,10 +198,16 @@ public final class RerollController {
         return true;
     }
 
-    /** Where to begin at the current station: break its lectern if it's there, else place one. null = can't. */
+    /**
+     * Where to begin at the current station. If its lectern is already placed, look at the trades first: the villager
+     * may already offer a wanted book (from an earlier run), and breaking the lectern would throw that away.
+     * Else place a lectern. null = can't (no lectern anywhere).
+     */
     private State firstState(Minecraft mc, LocalPlayer p) {
         if (mc.level.getBlockState(cal.lecternPos).getBlock() == Blocks.LECTERN) {
-            return State.BREAK_PREP;
+            firstLook = true;
+            claimStartTick = ticks;
+            return State.INTERACT;
         }
         return GameActions.countHotbar(p, Items.LECTERN) > 0 ? State.PLACE_PREP : null;
     }
@@ -292,6 +305,9 @@ public final class RerollController {
             case USE_BED -> tickUseBed(mc, p);
             case SLEEPING -> tickSleeping(mc, p);
             case WALK_BACK -> tickWalkBack(mc, p, cfg);
+            case LOCK_SELECT -> tickLockSelect(mc, p, cfg);
+            case LOCK_TAKE -> tickLockTake(mc);
+            case LOCK_CHECK -> tickLockCheck(mc, p, cfg);
         }
     }
 
@@ -483,6 +499,11 @@ public final class RerollController {
         if (++stateTicks <= SCREEN_WAIT_TICKS) {
             return;
         }
+        if (firstLook) {
+            firstLook = false; // no job yet (or no trades): break and place as usual
+            go(State.BREAK_PREP, cfg.actionDelayTicks);
+            return;
+        }
         long waited = (ticks - claimStartTick) / 20;
         if (waited >= cfg.claimTimeoutSeconds) {
             if (++claimFails >= MAX_CLAIM_FAILS) {
@@ -499,7 +520,24 @@ public final class RerollController {
     }
 
     private void handleOffers(Minecraft mc, VillagerReader.Scan scan, RerollerConfig cfg) {
-        rerolls++;
+        boolean wasFirstLook = firstLook;
+        firstLook = false;
+        if (scan.traded()) {
+            // traded with before: its trades never change again, so rerolling it would go on forever
+            if (station + 1 < cal.stationCount()) {
+                Msg.info(mc, "Villager " + (station + 1) + " has already been traded with, so its trades are locked. Skipping to villager "
+                        + (station + 2) + ".");
+                stats.found("Villager " + (station + 1) + " was already locked");
+                advanceStation(mc, cfg);
+            } else {
+                stop(mc, "this villager has already been traded with, so its trades are locked for good. Use a villager that has never"
+                        + " traded (or a new one).", false);
+            }
+            return;
+        }
+        if (!wasFirstLook) {
+            rerolls++;
+        }
         List<BookOffer> books = scan.books();
 
         if (books.isEmpty()) {
@@ -512,25 +550,27 @@ public final class RerollController {
         if (hit.isPresent()) {
             OfferMatcher.MatchResult m = hit.get();
             lastSummary = describe(m);
-            stats.found(shortDescribe(m));
-            if (station + 1 < cal.stationCount()) {
-                nextStation(mc, m, cfg);
+            if (cfg.lockIn && m.offer().trade() >= 0) {
+                lockMatch = m;
+                lockTries = 0;
+                go(State.LOCK_SELECT, 4);
                 return;
             }
-            // The trade screen is deliberately left open so you can buy the book right away.
-            String all = cal.stationCount() > 1 ? " All " + cal.stationCount() + " villagers done: " + String.join(", ", stats.foundList()) + "." : "";
-            stop(mc, "Found " + m.offer().displayName() + " for " + m.offer().price()
-                    + " emeralds (" + m.percent() + "% of best, best = " + m.best() + "). "
-                    + "The lectern is left in place." + all, true);
+            if (wasFirstLook) {
+                Msg.info(mc, "Villager " + (station + 1) + " already offers " + m.offer().displayName() + " - keeping it.");
+            }
+            finishFind(mc, m, false, cfg);
             return;
         }
 
         if (!books.isEmpty()) {
             OfferMatcher.MatchResult first = OfferMatcher.evaluate(books.get(0), cfg);
             lastSummary = describe(first);
-            stats.reroll(shortDescribe(first));
+            if (!wasFirstLook) {
+                stats.reroll(shortDescribe(first));
+            }
             Msg.bar(mc, "Reroll #" + rerolls + ": " + describe(first));
-        } else {
+        } else if (!wasFirstLook) {
             stats.reroll(null);
         }
 
@@ -550,12 +590,71 @@ public final class RerollController {
         go(State.BREAK_PREP, cfg.actionDelayTicks);
     }
 
+    /** A wanted book was found (and maybe bought): next villager, or stop with the trade screen open. */
+    private void finishFind(Minecraft mc, OfferMatcher.MatchResult m, boolean locked, RerollerConfig cfg) {
+        stats.found(shortDescribe(m) + (locked ? " - locked in" : ""));
+        if (station + 1 < cal.stationCount()) {
+            nextStation(mc, m, locked, cfg);
+            return;
+        }
+        // The trade screen is deliberately left open so you can buy the book right away (or see what you bought).
+        String all = cal.stationCount() > 1 ? " All " + cal.stationCount() + " villagers done: " + String.join(", ", stats.foundList()) + "." : "";
+        stop(mc, "Found " + m.offer().displayName() + " for " + m.offer().price()
+                + " emeralds (" + m.percent() + "% of best, best = " + m.best() + "). "
+                + (locked ? "Locked in: you bought it, so this villager keeps the trade for good." : "The lectern is left in place.") + all, true);
+    }
+
+    // ---- lock in: buy the found book so the villager keeps the trade for good
+
+    private void tickLockSelect(Minecraft mc, LocalPlayer p, RerollerConfig cfg) {
+        BookOffer o = lockMatch.offer();
+        int emeralds = GameActions.countInventory(p, Items.EMERALD);
+        int books = GameActions.countInventory(p, Items.BOOK);
+        if (emeralds < o.price() || books < 1) {
+            Msg.warn(mc, "Can't lock in " + o.displayName() + ": it needs " + o.price() + " emeralds and a book (you have " + emeralds
+                    + " emeralds and " + books + " book" + (books == 1 ? "" : "s") + "). The lectern stays, so the trade is kept: buy it yourself.");
+            finishFind(mc, lockMatch, false, cfg);
+            return;
+        }
+        booksBefore = GameActions.countInventory(p, Items.ENCHANTED_BOOK);
+        if (!GameActions.selectTrade(mc, o.trade())) {
+            Msg.warn(mc, "Couldn't lock in (the trade screen closed). The lectern stays, so the trade is kept.");
+            finishFind(mc, lockMatch, false, cfg);
+            return;
+        }
+        go(State.LOCK_TAKE, 6);
+    }
+
+    private void tickLockTake(Minecraft mc) {
+        GameActions.takeTradeResult(mc);
+        go(State.LOCK_CHECK, 8);
+    }
+
+    private void tickLockCheck(Minecraft mc, LocalPlayer p, RerollerConfig cfg) {
+        if (GameActions.countInventory(p, Items.ENCHANTED_BOOK) > booksBefore) {
+            finishFind(mc, lockMatch, true, cfg);
+            return;
+        }
+        if (++lockTries < 3) {
+            go(State.LOCK_SELECT, 4);
+            return;
+        }
+        Msg.warn(mc, "Couldn't buy " + lockMatch.offer().displayName() + " (is your inventory full?). The lectern stays, so the trade is kept.");
+        finishFind(mc, lockMatch, false, cfg);
+    }
+
     /** A wanted book at this villager: keep its lectern (so it keeps the trade) and move on to the next villager. */
-    private void nextStation(Minecraft mc, OfferMatcher.MatchResult m, RerollerConfig cfg) {
+    private void nextStation(Minecraft mc, OfferMatcher.MatchResult m, boolean locked, RerollerConfig cfg) {
         int n = cal.stationCount();
         Msg.ok(mc, "Villager " + (station + 1) + " of " + n + ": found " + m.offer().displayName() + " for " + m.offer().price()
-                + " emeralds. Its lectern stays, so it keeps that trade. On to villager " + (station + 2) + ".");
+                + " emeralds. " + (locked ? "Locked in (bought)." : "Its lectern stays, so it keeps that trade.")
+                + " On to villager " + (station + 2) + ".");
         Sounds.found(mc);
+        advanceStation(mc, cfg);
+    }
+
+    /** Moves on to the next calibrated villager. */
+    private void advanceStation(Minecraft mc, RerollerConfig cfg) {
         GameActions.closeScreenAndContainer(mc);
         station++;
         cal.select(station);

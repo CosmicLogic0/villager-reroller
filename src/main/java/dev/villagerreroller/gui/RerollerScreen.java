@@ -911,6 +911,9 @@ public final class RerollerScreen extends Screen {
         int right = ix + iw - 8;
         List<Runnable> rows = new ArrayList<>();
         final int[] yy = new int[1];
+        rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Lock in found books (buy them)", cfg.lockIn, b -> cfg.lockIn = !cfg.lockIn,
+                tip("Lock in: " + (cfg.lockIn ? "ON" : "OFF"), "When a wanted book is found, buy it right away.", "A villager you've traded with keeps its trades",
+                        "forever, so nothing can re-roll it by accident.", "Needs the emeralds and a book in your inventory;", "if you don't have them, the lectern just stays.")));
         rows.add(() -> settingToggle(g, mx, my, yy[0], right, "Tool guard", cfg.protectTools, b -> cfg.protectTools = !cfg.protectTools,
                 tip("Tool guard: " + (cfg.protectTools ? "ON" : "OFF"), "Never use up the tool that breaks the lectern.",
                         "When it's almost broken, switch to another copy of", "the same tool in your hotbar, or stop with a message.")));

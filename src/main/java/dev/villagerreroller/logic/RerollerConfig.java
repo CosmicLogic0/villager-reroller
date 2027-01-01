@@ -60,6 +60,12 @@ public final class RerollerConfig {
      */
     public boolean keepGoingWhenPaused = true;
 
+    /**
+     * Lock in: when a wanted book is found, buy it right away (needs its emeralds and a book in your inventory).
+     * A villager you've traded with keeps its trades forever, so nothing can re-roll it by accident.
+     */
+    public boolean lockIn = false;
+
     /** Never pay more than this many emeralds for a book, whatever its % limit says. 0 = no cap. */
     public int maxEmeralds = 0;
 
@@ -89,6 +95,7 @@ public final class RerollerConfig {
         toolReserve = d.toolReserve;
         keepGoingWhenPaused = d.keepGoingWhenPaused;
         maxEmeralds = d.maxEmeralds;
+        lockIn = d.lockIn;
     }
 
     public Profile profile(String name) {
