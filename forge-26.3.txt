@@ -1,0 +1,21 @@
+BUILD OK villager-reroller-1.8.0+forge-26.3.jar
+PASS: forge 26.3, mod loaded, joined a world, menu opened, calibration and start-guard work, Logic Survival in the server list, panel works, settings page, tool guard, profiles, share codes and lock-in helpers, history, banner, setup memory and odds work
+[18:11:21] [modloading-worker-0] [INFO] VRTEST loaded (Villager Reroller initialised, 0 saved rules)
+[18:11:31] [Render thread] [INFO] VRTEST in world
+[18:11:35] [Render thread] [INFO] VRTEST menu shot
+[18:11:39] [Render thread] [INFO] VRTEST settings page drawn
+[18:11:41] [Render thread] [INFO] VRTEST profiles page drawn, code ok=true
+[18:11:41] [Render thread] [INFO] VRTEST history page drawn, finds=1 csv lines=2
+[18:11:52] [Render thread] [INFO] VRTEST menu open=true enchants=40
+[18:11:52] [Render thread] [INFO] VRTEST creator server in list=true
+[18:11:52] [Render thread] [INFO] VRTEST banner up=true compact lines=2
+[18:11:52] [Render thread] [INFO] VRTEST panel lines=8 visible=true
+[18:11:52] [Render thread] [INFO] VRTEST clock time=953 resting=false sleeping=false
+[18:11:52] [Render thread] [INFO] VRTEST break progress/tick=0.055555556
+[18:11:52] [Render thread] [INFO] VRTEST trade helpers ok=true
+[18:11:52] [Render thread] [INFO] VRTEST toolguard slot=0 full=false
+[18:11:52] [Render thread] [INFO] VRTEST setup memory restored=1 same=true missing villager=true world known=true
+[18:11:52] [Render thread] [INFO] VRTEST odds pool>0=true mending possible=true (1 in 300) speed preset=1
+[18:11:52] [Render thread] [INFO] VRTEST calibration step=WAIT_PLACE
+[18:11:52] [Render thread] [INFO] VRTEST start-without-calibration refused=true
+[18:11:53] [Render thread] [INFO] VRTEST done

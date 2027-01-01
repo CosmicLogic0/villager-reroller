@@ -1,0 +1,21 @@
+BUILD OK villager-reroller-1.8.0+neoforge-1.20.2.jar
+PASS: neoforge 1.20.2, mod loaded, joined a world, menu opened, calibration and start-guard work, Logic Survival in the server list, panel works, settings page, tool guard, profiles, share codes and lock-in helpers, history, banner, setup memory and odds work
+[16:01:25] [_stdout_] [INFO] [16:01:25] [modloading-worker-0/INFO] [villagerreroller/]: VRTEST loaded (Villager Reroller initialised, 0 saved rules)
+[16:01:33] [_stdout_] [INFO] [16:01:33] [Render thread/INFO] [villagerreroller/]: VRTEST in world
+[16:01:36] [_stdout_] [INFO] [16:01:36] [Render thread/INFO] [villagerreroller/]: VRTEST menu shot
+[16:01:40] [_stdout_] [INFO] [16:01:40] [Render thread/INFO] [villagerreroller/]: VRTEST settings page drawn
+[16:01:41] [_stdout_] [INFO] [16:01:41] [Render thread/INFO] [villagerreroller/]: VRTEST profiles page drawn, code ok=true
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST history page drawn, finds=1 csv lines=2
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST menu open=true enchants=37
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST creator server in list=true
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST banner up=true compact lines=2
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST panel lines=8 visible=true
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST clock time=739 resting=false sleeping=false
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST break progress/tick=0.055555556
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST trade helpers ok=true
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST toolguard slot=0 full=false
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST setup memory restored=1 same=true missing villager=true world known=true
+[16:01:42] [_stdout_] [INFO] [16:01:42] [Render thread/INFO] [villagerreroller/]: VRTEST odds pool>0=true mending possible=true (1 in 278) speed preset=1
+[16:01:43] [_stdout_] [INFO] [16:01:43] [Render thread/INFO] [villagerreroller/]: VRTEST calibration step=WAIT_PLACE
+[16:01:43] [_stdout_] [INFO] [16:01:43] [Render thread/INFO] [villagerreroller/]: VRTEST start-without-calibration refused=true
+[16:01:43] [_stdout_] [INFO] [16:01:43] [Render thread/INFO] [villagerreroller/]: VRTEST done

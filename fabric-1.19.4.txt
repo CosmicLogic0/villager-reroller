@@ -1,0 +1,21 @@
+BUILD OK villager-reroller-1.8.0+fabric-1.19.4.jar
+PASS: fabric 1.19.4, mod loaded, joined a world, menu opened, calibration and start-guard work, Logic Survival in the server list, panel works, settings page, tool guard, profiles, share codes and lock-in helpers, history, banner, setup memory and odds work
+[15:39:07] [Render thread] [INFO] VRTEST loaded (Villager Reroller initialised, 0 saved rules)
+[15:39:15] [Render thread] [INFO] VRTEST in world
+[15:39:18] [Render thread] [INFO] VRTEST menu shot
+[15:39:22] [Render thread] [INFO] VRTEST settings page drawn
+[15:39:24] [Render thread] [INFO] VRTEST profiles page drawn, code ok=true
+[15:39:25] [Render thread] [INFO] VRTEST history page drawn, finds=1 csv lines=2
+[15:39:25] [Render thread] [INFO] VRTEST menu open=true enchants=37
+[15:39:25] [Render thread] [INFO] VRTEST creator server in list=true
+[15:39:25] [Render thread] [INFO] VRTEST banner up=true compact lines=2
+[15:39:25] [Render thread] [INFO] VRTEST panel lines=8 visible=true
+[15:39:25] [Render thread] [INFO] VRTEST clock time=623 resting=false sleeping=false
+[15:39:25] [Render thread] [INFO] VRTEST break progress/tick=0.055555556
+[15:39:25] [Render thread] [INFO] VRTEST trade helpers ok=true
+[15:39:25] [Render thread] [INFO] VRTEST toolguard slot=0 full=false
+[15:39:25] [Render thread] [INFO] VRTEST setup memory restored=1 same=true missing villager=true world known=true
+[15:39:25] [Render thread] [INFO] VRTEST odds pool>0=true mending possible=true (1 in 278) speed preset=1
+[15:39:25] [Render thread] [INFO] VRTEST calibration step=WAIT_PLACE
+[15:39:25] [Render thread] [INFO] VRTEST start-without-calibration refused=true
+[15:39:26] [Render thread] [INFO] VRTEST done
